@@ -176,7 +176,7 @@ public struct ToolWorkspaceView: View {
 
                     sourceActionButton(
                         title: "Google Drive",
-                        subtitle: "Files Provider",
+                        subtitle: "Google Account",
                         systemImage: "externaldrive.fill.badge.icloud",
                         tint: .teal
                     ) {
@@ -336,9 +336,13 @@ public struct ToolWorkspaceView: View {
     private func optionControl(for field: ToolOptionField) -> some View {
         switch field {
         case .speechLocale:
-            Picker("Offline Speech Language", selection: $options.speechLocaleIdentifier) {
-                Text("Auto (\(Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? Locale.current.identifier))")
+            Picker("Speech Language", selection: $options.speechLocaleIdentifier) {
+                Text("Auto-Detect Language")
                     .tag("auto")
+                Divider()
+                Text("Device Default (\(Locale.current.localizedString(forIdentifier: Locale.current.identifier) ?? Locale.current.identifier))")
+                    .tag("system")
+                Divider()
                 ForEach(supportedSpeechLocales, id: \.identifier) { locale in
                     Text(Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)
                         .tag(locale.identifier)

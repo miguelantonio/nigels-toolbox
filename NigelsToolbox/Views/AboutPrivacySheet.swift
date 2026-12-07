@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// In-app Privacy & Hardware Transparency sheet aiding both users and Apple App Review verification.
+/// In-app Privacy, Cloud Input, Hardware Architecture & Open Non-Commercial License sheet.
 public struct AboutPrivacySheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -22,7 +22,7 @@ public struct AboutPrivacySheet: View {
                                 .font(.title2)
                                 .foregroundStyle(.green)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("100% On-Device Privacy Guarantee")
+                                Text("100% On-Device Tool Processing")
                                     .font(.headline)
                                 Text(appVersionString)
                                     .font(.caption)
@@ -30,7 +30,7 @@ public struct AboutPrivacySheet: View {
                             }
                         }
 
-                        Text("Nigel’s Toolbox processes every audio recording, video, photo, PDF, and legal contract strictly locally on your iPhone’s Apple Silicon hardware. Zero data is ever uploaded, logged, tracked, or sent to any external server or API.")
+                        Text("All 6 processing tools in Nigel’s Toolbox—audio transcription, language auto-detection, OCR, searchable PDF creation, contract redlining, and photo/video metadata scrubbing—execute 100% locally on your iPhone’s Apple Silicon hardware. Network access is used exclusively when you explicitly sign into your Google Account to browse and download your own files from Google Drive (read-only).")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
@@ -38,10 +38,21 @@ public struct AboutPrivacySheet: View {
                     .padding(.vertical, 6)
                 }
 
+                Section("Free & Non-Commercial License") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("PolyForm Noncommercial License 1.0.0")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Nigel’s Toolbox is always free to use, study, modify, and share for personal, educational, research, charitable, and noncommercial purposes. Commercial use is prohibited.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 3)
+                }
+
                 Section("Hardware Frameworks Used Locally") {
                     frameworkRow(
-                        title: "Speech & Accelerate (vDSP)",
-                        detail: "Offline on-device speech transcription & SIMD silence-boundary audio splitting.",
+                        title: "Speech, NaturalLanguage & Accelerate",
+                        detail: "Offline speech transcription, automatic spoken language detection, and vDSP silence splitting.",
                         icon: "waveform.and.mic"
                     )
                     frameworkRow(
@@ -69,7 +80,7 @@ public struct AboutPrivacySheet: View {
                 Section("Why Optional Permissions Are Requested") {
                     permissionRow(
                         title: "Speech Recognition",
-                        detail: "Used exclusively in on-device offline mode to transcribe queued audio and video files."
+                        detail: "Used exclusively in on-device offline mode to auto-detect language and transcribe queued audio/video files."
                     )
                     permissionRow(
                         title: "Microphone",
@@ -83,9 +94,13 @@ public struct AboutPrivacySheet: View {
                         title: "Photos (Add Only)",
                         detail: "Used only when you tap 'Save to Photos' after scrubbing photo or video metadata."
                     )
+                    permissionRow(
+                        title: "Google Account (Optional OAuth 2.0 PKCE)",
+                        detail: "Used only when you tap 'Google Drive' to browse and download selected files using read-only Drive scope stored in your iPhone Keychain."
+                    )
                 }
             }
-            .navigationTitle("Privacy & Architecture")
+            .navigationTitle("Privacy & License")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

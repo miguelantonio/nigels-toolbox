@@ -1,6 +1,7 @@
 import Foundation
 import AVFoundation
 import Speech
+import NaturalLanguage
 import os
 
 /// Result for a single transcribed audio/video input file before unifying across the batch.
@@ -8,12 +9,20 @@ public struct FileTranscriptResult: Sendable {
     public let filename: String
     public let text: String
     public let durationSeconds: Double
+    public let detectedLocale: Locale
+    public let wasLanguageAutoDetected: Bool
     public let engineUsed: String
+
+    public var languageDisplayName: String {
+        Locale.current.localizedString(forIdentifier: detectedLocale.identifier)
+            ?? detectedLocale.identifier
+    }
 }
 
-/// Strictly 100% On-Device Speech-to-Text engine (Zero Network / Zero API Calls).
-/// - On iOS 26+ (Swift 6.2+ SDK), runs Apple's local Neural Engine `SpeechAnalyzer` + `SpeechTranscriber`
-///   with offline `Preset.offlineTranscription`.
+/// Strictly 100% On-Device Speech-to-Text & Spoken Language Auto-Detection Engine.
+/// - Supports **Auto-Detect Language** mode by probing an active 12-second speech slice across installed on-device
+///   recognizers and ranking acoustic phoneme confidence + `NLLanguageRecognizer` (`NaturalLanguage`) linguistic coherence.
+/// - On iOS 26+ (Swift 6.2+ SDK), prioritizes Apple's local Neural Engine `SpeechAnalyzer` + `SpeechTranscriber`.
 /// - On iOS 17–25 (or additional offline locales), runs `SFSpeechRecognizer` with `requiresOnDeviceRecognition = true`
 ///   strictly enforced across `vDSP`-aligned silence chunks—audio never leaves the iPhone.
 public enum SpeechTranscriptionEngine {
@@ -55,19 +64,37 @@ public enum SpeechTranscriptionEngine {
     }
 
     /// Transcribes a single audio or video file strictly locally on Apple Silicon hardware.
+    /// Pass `explicitLocale = nil` to automatically detect the spoken language of the file on-device.
     public static func transcribeFile(
         item: InputFileItem,
-        locale: Locale,
+        explicitLocale: Locale?,
         includeTimestamps: Bool,
         onSubProgress: @escaping @Sendable (_ fraction: Double, _ engineLabel: String) -> Void
     ) async throws -> FileTranscriptResult {
         try Task.checkCancellation()
 
+        let resolvedLocale: Locale
+        let didAutoDetect: Bool
+
+        if let explicitLocale {
+            resolvedLocale = explicitLocale
+            didAutoDetect = false
+        } else {
+            onSubProgress(0.02, "Auto-Detecting Spoken Language Locally…")
+            resolvedLocale = try await detectSpokenLocaleOnDevice(for: item) { status in
+                onSubProgress(0.04, status)
+            }
+            didAutoDetect = true
+            let langName = Locale.current.localizedString(forIdentifier: resolvedLocale.identifier) ?? resolvedLocale.identifier
+            onSubProgress(0.07, "Detected Language: \(langName)")
+        }
+
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             if let modernResult = try await tryModernOfflineSpeechAnalyzer(
                 item: item,
-                requestedLocale: locale,
+                requestedLocale: resolvedLocale,
+                wasAutoDetected: didAutoDetect,
                 includeTimestamps: includeTimestamps,
                 onSubProgress: onSubProgress
             ) {
@@ -76,14 +103,187 @@ public enum SpeechTranscriptionEngine {
         }
         #endif
 
-        // Strict offline SFSpeechRecognizer path (`requiresOnDeviceRecognition = true` always enforced)
         try await ensureSpeechAuthorization()
         return try await transcribeOfflineWithSFSpeechRecognizer(
             item: item,
-            locale: locale,
+            locale: resolvedLocale,
+            wasAutoDetected: didAutoDetect,
             includeTimestamps: includeTimestamps,
             onSubProgress: onSubProgress
         )
+    }
+
+    // MARK: - 100% On-Device Spoken Language Auto-Detection (Speech + NaturalLanguage)
+
+    /// Selects up to `maxCandidates` distinct base-language offline recognizers installed on the iPhone,
+    /// prioritizing the user's `Locale.preferredLanguages` followed by major world languages.
+    public static func candidateAutoDetectLocales(maxCandidates: Int = 6) -> [Locale] {
+        let offlineLocales = Array(SFSpeechRecognizer.supportedLocales()).filter {
+            SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true
+        }
+        guard !offlineLocales.isEmpty else {
+            return [.current]
+        }
+
+        var selected: [Locale] = []
+        var seenBaseCodes: Set<String> = []
+
+        func baseCode(of locale: Locale) -> String {
+            locale.language.languageCode?.identifier.lowercased()
+                ?? locale.identifier.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map { String($0).lowercased() }
+                ?? locale.identifier.lowercased()
+        }
+
+        func tryAppendMatching(_ desiredIdentifier: String) {
+            guard selected.count < maxCandidates else { return }
+            let desiredLocale = Locale(identifier: desiredIdentifier)
+            let desiredBase = baseCode(of: desiredLocale)
+            guard !seenBaseCodes.contains(desiredBase) else { return }
+
+            // Prefer exact regional match (e.g. es-CL) first, otherwise any offline locale sharing base language ("es")
+            if let exact = offlineLocales.first(where: {
+                $0.identifier.replacingOccurrences(of: "_", with: "-").caseInsensitiveCompare(
+                    desiredIdentifier.replacingOccurrences(of: "_", with: "-")
+                ) == .orderedSame
+            }) {
+                selected.append(exact)
+                seenBaseCodes.insert(desiredBase)
+            } else if let regionalFallback = offlineLocales.first(where: { baseCode(of: $0) == desiredBase }) {
+                selected.append(regionalFallback)
+                seenBaseCodes.insert(desiredBase)
+            }
+        }
+
+        // 1. User's own configured iOS languages (e.g. Spanish + English on a bilingual iPhone)
+        for pref in Locale.preferredLanguages {
+            tryAppendMatching(pref)
+        }
+
+        // 2. High-frequency global languages available offline on the device
+        let globalFallbacks = [
+            "en-US", "es-ES", "es-MX", "fr-FR", "de-DE", "pt-BR",
+            "it-IT", "ja-JP", "zh-CN", "ko-KR", "nl-NL", "ru-RU", "ar-SA"
+        ]
+        for candidateID in globalFallbacks {
+            tryAppendMatching(candidateID)
+        }
+
+        return selected.isEmpty ? [offlineLocales[0]] : selected
+    }
+
+    /// Pure scoring function combining `NLLanguageRecognizer` linguistic coherence with acoustic segment confidence.
+    public static func scoreLanguageCandidate(
+        transcript: String,
+        meanAcousticConfidence: Double,
+        candidateLocale: Locale,
+        isUserPreferred: Bool
+    ) -> (totalScore: Double, nlMatchProbability: Double, wordCount: Int) {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return (0.0, 0.0, 0)
+        }
+
+        let words = trimmed.split(whereSeparator: { $0.isWhitespace || $0.isNewline })
+        let wordCount = words.count
+
+        let nlRecognizer = NLLanguageRecognizer()
+        nlRecognizer.processString(trimmed)
+        let hypotheses = nlRecognizer.languageHypotheses(withMaximum: 5)
+
+        let candidateBase = candidateLocale.language.languageCode?.identifier.lowercased()
+            ?? candidateLocale.identifier.prefix(2).lowercased()
+
+        var nlMatchProb: Double = 0.0
+        for (nlLang, prob) in hypotheses {
+            let nlCode = nlLang.rawValue.lowercased()
+            if nlCode == candidateBase || nlCode.hasPrefix(candidateBase + "-") {
+                nlMatchProb = max(nlMatchProb, prob)
+            }
+        }
+
+        // Some offline models report 0.0 segment confidence when confidence telemetry is omitted; treat 0 as neutral 0.50.
+        let effectiveAcoustic = meanAcousticConfidence > 0.001 ? meanAcousticConfidence : 0.50
+        let densityScore = min(Double(wordCount) / 16.0, 1.0)
+        let preferenceBonus = isUserPreferred ? 0.025 : 0.0
+
+        let composite = (nlMatchProb * 0.58)
+            + (effectiveAcoustic * 0.27)
+            + (densityScore * 0.15)
+            + preferenceBonus
+
+        return (composite, nlMatchProb, wordCount)
+    }
+
+    /// Probes an active 12-second speech window on-device across installed offline recognizers to identify the spoken language.
+    public static func detectSpokenLocaleOnDevice(
+        for item: InputFileItem,
+        onSubProgress: @escaping @Sendable (String) -> Void
+    ) async throws -> Locale {
+        try await ensureSpeechAuthorization()
+
+        let candidates = candidateAutoDetectLocales(maxCandidates: 6)
+        if candidates.count == 1 {
+            return candidates[0]
+        }
+
+        let probe = try await UniversalAudioDecoder.extractActiveSpeechProbe(
+            from: item.stagedURL,
+            probeDurationSeconds: 12.0,
+            maxScanHorizonSeconds: 60.0
+        )
+        defer {
+            if probe.isTemporary {
+                try? FileManager.default.removeItem(at: probe.fileURL)
+            }
+        }
+
+        let preferredBases: Set<String> = Set(
+            Locale.preferredLanguages.compactMap {
+                Locale(identifier: $0).language.languageCode?.identifier.lowercased()
+            }
+        )
+
+        var bestLocale = candidates[0]
+        var highestScore: Double = -1.0
+
+        for candidate in candidates {
+            try Task.checkCancellation()
+            guard let recognizer = SFSpeechRecognizer(locale: candidate),
+                  recognizer.isAvailable,
+                  recognizer.supportsOnDeviceRecognition else {
+                continue
+            }
+
+            let langLabel = Locale.current.localizedString(forIdentifier: candidate.identifier) ?? candidate.identifier
+            onSubProgress("Auto-Detecting Language (Probing \(langLabel))…")
+
+            guard let probeOutcome = try? await recognizeSingleChunkWithConfidence(
+                url: probe.fileURL,
+                recognizer: recognizer
+            ) else {
+                continue
+            }
+
+            let base = candidate.language.languageCode?.identifier.lowercased() ?? ""
+            let scored = scoreLanguageCandidate(
+                transcript: probeOutcome.text,
+                meanAcousticConfidence: probeOutcome.meanConfidence,
+                candidateLocale: candidate,
+                isUserPreferred: preferredBases.contains(base)
+            )
+
+            if scored.totalScore > highestScore {
+                highestScore = scored.totalScore
+                bestLocale = candidate
+            }
+
+            // Fast early-exit when linguistic & acoustic evidence strongly confirms this language
+            if scored.wordCount >= 6 && scored.nlMatchProbability >= 0.88 && scored.totalScore >= 0.76 {
+                return candidate
+            }
+        }
+
+        return bestLocale
     }
 
     // MARK: - iOS 26+ Local Neural Engine SpeechAnalyzer (Installed Offline Models Only)
@@ -93,6 +293,7 @@ public enum SpeechTranscriptionEngine {
     private static func tryModernOfflineSpeechAnalyzer(
         item: InputFileItem,
         requestedLocale: Locale,
+        wasAutoDetected: Bool,
         includeTimestamps: Bool,
         onSubProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws -> FileTranscriptResult? {
@@ -103,7 +304,6 @@ public enum SpeechTranscriptionEngine {
             return nil
         }
 
-        // Verify the offline speech model is already installed locally on-device so zero network downloads occur.
         let installedLocales = await SpeechTranscriber.installedLocales
         let isInstalledLocally = installedLocales.contains {
             $0.identifier(.bcp47) == resolvedLocale.identifier(.bcp47)
@@ -112,8 +312,11 @@ public enum SpeechTranscriptionEngine {
             return nil
         }
 
-        let engineLabel = "Local ANE • SpeechAnalyzer (Offline)"
-        onSubProgress(0.06, engineLabel)
+        let langName = Locale.current.localizedString(forIdentifier: resolvedLocale.identifier) ?? resolvedLocale.identifier
+        let engineLabel = wasAutoDetected
+            ? "Local ANE SpeechAnalyzer • Auto (\(langName))"
+            : "Local ANE SpeechAnalyzer • \(langName)"
+        onSubProgress(0.09, engineLabel)
 
         let prepared = try await UniversalAudioDecoder.preparePlayableAudioFile(from: item.stagedURL)
         defer {
@@ -179,6 +382,8 @@ public enum SpeechTranscriptionEngine {
             filename: item.originalFilename,
             text: joined,
             durationSeconds: prepared.durationSeconds,
+            detectedLocale: resolvedLocale,
+            wasLanguageAutoDetected: wasAutoDetected,
             engineUsed: engineLabel
         )
     }
@@ -189,6 +394,7 @@ public enum SpeechTranscriptionEngine {
     private static func transcribeOfflineWithSFSpeechRecognizer(
         item: InputFileItem,
         locale: Locale,
+        wasAutoDetected: Bool,
         includeTimestamps: Bool,
         onSubProgress: @escaping @Sendable (Double, String) -> Void
     ) async throws -> FileTranscriptResult {
@@ -205,8 +411,12 @@ public enum SpeechTranscriptionEngine {
             )
         }
 
-        let engineLabel = "Local ANE Speech • 100% On-Device"
-        onSubProgress(0.05, "Decoding audio locally via Media Engine…")
+        let langName = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+        let engineLabel = wasAutoDetected
+            ? "On-Device Speech • Auto (\(langName))"
+            : "On-Device Speech • \(langName)"
+
+        onSubProgress(0.08, "Decoding audio locally via Media Engine…")
 
         let chunks = try await UniversalAudioDecoder.decodeIntoSilenceAlignedChunks(from: item.stagedURL)
         defer {
@@ -221,14 +431,14 @@ public enum SpeechTranscriptionEngine {
 
         for (index, chunk) in chunks.enumerated() {
             try Task.checkCancellation()
-            let fraction = 0.1 + (0.88 * Double(index) / Double(max(chunks.count, 1)))
+            let fraction = 0.12 + (0.86 * Double(index) / Double(max(chunks.count, 1)))
             onSubProgress(fraction, engineLabel)
 
-            let chunkText = try await recognizeSingleChunkStrictlyOffline(
+            let outcome = try await recognizeSingleChunkWithConfidence(
                 url: chunk.fileURL,
                 recognizer: recognizer
             )
-            let trimmed = chunkText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let trimmed = outcome.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty {
                 if includeTimestamps {
                     pieces.append("[\(formatTimestamp(chunk.startTimeSeconds))] \(trimmed)")
@@ -247,18 +457,24 @@ public enum SpeechTranscriptionEngine {
             filename: item.originalFilename,
             text: combined,
             durationSeconds: totalDuration,
+            detectedLocale: recognizer.locale,
+            wasLanguageAutoDetected: wasAutoDetected,
             engineUsed: engineLabel
         )
     }
 
-    private static func recognizeSingleChunkStrictlyOffline(
+    private struct ChunkRecognitionOutcome: Sendable {
+        let text: String
+        let meanConfidence: Double
+    }
+
+    private static func recognizeSingleChunkWithConfidence(
         url: URL,
         recognizer: SFSpeechRecognizer
-    ) async throws -> String {
+    ) async throws -> ChunkRecognitionOutcome {
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.shouldReportPartialResults = false
         request.addsPunctuation = true
-        // Strictly forbid any off-device server transmission:
         request.requiresOnDeviceRecognition = true
 
         let resumeGuard = OSAllocatedUnfairLock(initialState: false)
@@ -274,7 +490,17 @@ public enum SpeechTranscriptionEngine {
                             return true
                         }
                         if shouldResume {
-                            continuation.resume(returning: result.bestTranscription.formattedString)
+                            let segments = result.bestTranscription.segments
+                            let nonZeroConfidences = segments.map { Double($0.confidence) }.filter { $0 > 0.001 }
+                            let avgConf = nonZeroConfidences.isEmpty
+                                ? 0.0
+                                : (nonZeroConfidences.reduce(0.0, +) / Double(nonZeroConfidences.count))
+                            continuation.resume(
+                                returning: ChunkRecognitionOutcome(
+                                    text: result.bestTranscription.formattedString,
+                                    meanConfidence: avgConf
+                                )
+                            )
                         }
                         return
                     }
@@ -287,9 +513,8 @@ public enum SpeechTranscriptionEngine {
                         }
                         if shouldResume {
                             let nsError = error as NSError
-                            // Silence-only segments report no speech detected; emit empty string cleanly.
                             if nsError.domain == "kAFAssistantErrorDomain" && (nsError.code == 1110 || nsError.code == 203) {
-                                continuation.resume(returning: "")
+                                continuation.resume(returning: ChunkRecognitionOutcome(text: "", meanConfidence: 0.0))
                             } else {
                                 continuation.resume(throwing: error)
                             }

@@ -148,8 +148,18 @@ public struct ToolExecutionOptions: Equatable, Sendable {
 
     public init() {}
 
-    public var resolvedLocale: Locale {
-        if speechLocaleIdentifier == "auto" || speechLocaleIdentifier.isEmpty {
+    /// True when the user selected "Auto-Detect Spoken Language" inside the language selector.
+    public var isAutoDetectSpeechLanguage: Bool {
+        speechLocaleIdentifier == "auto" || speechLocaleIdentifier.isEmpty
+    }
+
+    /// Returns `nil` when Auto-Detect Language is selected, `Locale.current` when `"system"` is selected,
+    /// or the specific chosen `Locale`.
+    public var resolvedExplicitLocale: Locale? {
+        if isAutoDetectSpeechLanguage {
+            return nil
+        }
+        if speechLocaleIdentifier == "system" {
             return .current
         }
         return Locale(identifier: speechLocaleIdentifier)

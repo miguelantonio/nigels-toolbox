@@ -160,19 +160,88 @@ public enum UniversalAudioDecoder {
         return max(bestSplitIndex - chunkStart, windowSize)
     }
 
+    // MARK: - Active Speech Probe Extraction for Auto-Detect Language
+
+    /// Extracts a compact 16 kHz mono `.caf` probe containing the highest-energy spoken window (default 12s)
+    /// from the first `maxScanHorizonSeconds` of an audio or video file, skipping leading silence via `vDSP_rmsqv`.
+    public static func extractActiveSpeechProbe(
+        from sourceURL: URL,
+        probeDurationSeconds: Double = 12.0,
+        maxScanHorizonSeconds: Double = 60.0
+    ) async throws -> AudioChunkSegment {
+        let horizonSamples = try await decodeAllSamples16kHzMono(
+            from: sourceURL,
+            maxDurationSeconds: maxScanHorizonSeconds
+        )
+        guard !horizonSamples.isEmpty else {
+            throw ToolboxExecutionError.unreadableMediaFile(sourceURL.lastPathComponent)
+        }
+
+        let targetProbeSamples = max(Int(probeDurationSeconds * targetSampleRate), 1_600)
+        let sliceStart: Int
+        let sliceLength: Int
+
+        if horizonSamples.count <= targetProbeSamples {
+            sliceStart = 0
+            sliceLength = horizonSamples.count
+        } else {
+            // Slide window in 1.0s strides using Accelerate vDSP_rmsqv to find strongest sustained speech window
+            let hop = Int(targetSampleRate)
+            var bestRMS: Float = -1.0
+            var bestOffset = 0
+
+            horizonSamples.withUnsafeBufferPointer { buffer in
+                guard let base = buffer.baseAddress else { return }
+                var offset = 0
+                while offset + targetProbeSamples <= horizonSamples.count {
+                    var rms: Float = 0
+                    vDSP_rmsqv(base.advanced(by: offset), 1, &rms, vDSP_Length(targetProbeSamples))
+                    if rms > bestRMS {
+                        bestRMS = rms
+                        bestOffset = offset
+                    }
+                    offset += hop
+                }
+            }
+            sliceStart = bestOffset
+            sliceLength = targetProbeSamples
+        }
+
+        let probeURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nt_langprobe_\(UUID().uuidString).caf")
+        try writeFloatSamplesToCAF(
+            samples: horizonSamples[sliceStart..<(sliceStart + sliceLength)],
+            destinationURL: probeURL
+        )
+
+        return AudioChunkSegment(
+            fileURL: probeURL,
+            startTimeSeconds: Double(sliceStart) / targetSampleRate,
+            durationSeconds: Double(sliceLength) / targetSampleRate,
+            isTemporary: true
+        )
+    }
+
     // MARK: - Hardware Decoding (AVAssetReader + CoreAudio Fallback)
 
-    private static func decodeAllSamples16kHzMono(from sourceURL: URL) async throws -> [Float] {
+    private static func decodeAllSamples16kHzMono(
+        from sourceURL: URL,
+        maxDurationSeconds: Double? = nil
+    ) async throws -> [Float] {
         // Primary pathway: Hardware AVAssetReader (handles .m4a, .mp3, .flac, .wav, .aac, .mov, .mp4, .3gp, .m4v, etc.)
-        if let assetSamples = try? await decodeViaAVAssetReader(url: sourceURL), !assetSamples.isEmpty {
+        if let assetSamples = try? await decodeViaAVAssetReader(url: sourceURL, maxDurationSeconds: maxDurationSeconds),
+           !assetSamples.isEmpty {
             return assetSamples
         }
 
         // Secondary pathway: CoreAudio ExtAudioFile + AVAudioConverter (handles raw .caf, .au, .aiff, .amr variants)
-        return try decodeViaAVAudioConverter(url: sourceURL)
+        return try decodeViaAVAudioConverter(url: sourceURL, maxDurationSeconds: maxDurationSeconds)
     }
 
-    private static func decodeViaAVAssetReader(url: URL) async throws -> [Float] {
+    private static func decodeViaAVAssetReader(
+        url: URL,
+        maxDurationSeconds: Double? = nil
+    ) async throws -> [Float] {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         let audioTracks = try await asset.loadTracks(withMediaType: .audio)
         guard let primaryTrack = audioTracks.first else {
@@ -180,6 +249,13 @@ public enum UniversalAudioDecoder {
         }
 
         let reader = try AVAssetReader(asset: asset)
+        if let maxDurationSeconds, maxDurationSeconds > 0 {
+            reader.timeRange = CMTimeRange(
+                start: .zero,
+                duration: CMTime(seconds: maxDurationSeconds, preferredTimescale: 600)
+            )
+        }
+
         let pcmOutputSettings: [String: Any] = [
             AVFormatIDKey: kAudioFormatLinearPCM,
             AVSampleRateKey: targetSampleRate,
@@ -202,8 +278,10 @@ public enum UniversalAudioDecoder {
         }
 
         var accumulated: [Float] = []
-        if let estimatedDuration = try? await asset.load(.duration).seconds,
-           estimatedDuration.isFinite && estimatedDuration > 0 && estimatedDuration < 14_400 {
+        if let maxDurationSeconds {
+            accumulated.reserveCapacity(Int(maxDurationSeconds * targetSampleRate))
+        } else if let estimatedDuration = try? await asset.load(.duration).seconds,
+                  estimatedDuration.isFinite && estimatedDuration > 0 && estimatedDuration < 14_400 {
             accumulated.reserveCapacity(Int(estimatedDuration * targetSampleRate))
         }
 
@@ -240,7 +318,10 @@ public enum UniversalAudioDecoder {
         return accumulated
     }
 
-    private static func decodeViaAVAudioConverter(url: URL) throws -> [Float] {
+    private static func decodeViaAVAudioConverter(
+        url: URL,
+        maxDurationSeconds: Double? = nil
+    ) throws -> [Float] {
         let inputFile = try AVAudioFile(forReading: url)
         let inputFormat = inputFile.processingFormat
         guard let outputFormat = AVAudioFormat(
@@ -262,10 +343,14 @@ public enum UniversalAudioDecoder {
             throw ToolboxExecutionError.unreadableMediaFile(url.lastPathComponent)
         }
 
+        let maxSampleLimit = maxDurationSeconds.map { Int($0 * targetSampleRate) }
         var samples: [Float] = []
         var reachedEOF = false
 
         while !reachedEOF {
+            if let maxSampleLimit, samples.count >= maxSampleLimit {
+                break
+            }
             try Task.checkCancellation()
             var conversionError: NSError?
             let status = converter.convert(to: outputBuffer, error: &conversionError) { _, outStatus in

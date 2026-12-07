@@ -2,7 +2,8 @@ import Foundation
 import UniformTypeIdentifiers
 
 /// Tool 1: Transcribes multiple audio files (of almost any extension) as well as video recordings
-/// into a single unified UTF-8 `.txt` document using Apple Silicon Neural Engine speech pipelines.
+/// into a single unified UTF-8 `.txt` document using Apple Silicon Neural Engine speech pipelines,
+/// including automatic per-file spoken language detection.
 public struct AudioTranscriberTool: ToolboxTool {
     public let id = "audio-transcriber"
     public let title = "Audio Transcriber"
@@ -13,7 +14,7 @@ public struct AudioTranscriberTool: ToolboxTool {
     public let searchKeywords: [String] = [
         "audio", "transcribe", "transcriber", "speech", "voice", "memo", "recorder",
         "mp3", "m4a", "wav", "flac", "caf", "aac", "ogg", "opus", "aiff", "amr",
-        "video", "mov", "mp4", "txt", "text", "dictation", "lecture", "meeting"
+        "video", "mov", "mp4", "txt", "text", "dictation", "lecture", "meeting", "language", "auto"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.audio, .video]
     public let configurableFields: [ToolOptionField] = [
@@ -23,7 +24,7 @@ public struct AudioTranscriberTool: ToolboxTool {
     ]
     public let outputBadge = "Unified .TXT"
     public let outputUTType: UTType = .utf8PlainText
-    public let hardwareSummary = "Neural Engine Speech + vDSP Audio"
+    public let hardwareSummary = "Offline ANE Speech + Auto-Language ID"
 
     public init() {}
 
@@ -38,11 +39,12 @@ public struct AudioTranscriberTool: ToolboxTool {
 
         let startClock = Date()
         let totalFiles = inputs.count
-        let locale = options.resolvedLocale
+        let explicitLocale = options.resolvedExplicitLocale
 
         var fileSections: [String] = []
         fileSections.reserveCapacity(totalFiles)
         var cumulativeAudioDuration: Double = 0
+        var usedLanguageCodes: [String] = []
 
         for (index, item) in inputs.enumerated() {
             try Task.checkCancellation()
@@ -51,7 +53,7 @@ public struct AudioTranscriberTool: ToolboxTool {
             onProgress(
                 ToolProgress(
                     fractionCompleted: baseProgress,
-                    currentStepDescription: "Transcribing \(item.originalFilename) (\(index + 1)/\(totalFiles))…",
+                    currentStepDescription: "Preparing \(item.originalFilename) (\(index + 1)/\(totalFiles))…",
                     processedUnits: index,
                     totalUnits: totalFiles,
                     hardwareEngineLabel: "Apple Silicon Media + Speech Engine"
@@ -60,7 +62,7 @@ public struct AudioTranscriberTool: ToolboxTool {
 
             let result = try await SpeechTranscriptionEngine.transcribeFile(
                 item: item,
-                locale: locale,
+                explicitLocale: explicitLocale,
                 includeTimestamps: options.includeTimestamps
             ) { fileFraction, engineLabel in
                 let overall = (Double(index) + fileFraction) / Double(totalFiles)
@@ -76,11 +78,20 @@ public struct AudioTranscriberTool: ToolboxTool {
             }
 
             cumulativeAudioDuration += result.durationSeconds
+            let langShort = result.detectedLocale.language.languageCode?.identifier.uppercased()
+                ?? result.detectedLocale.identifier.uppercased()
+            if !usedLanguageCodes.contains(langShort) {
+                usedLanguageCodes.append(langShort)
+            }
+
             let body = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
 
             if options.includeSectionHeaders {
                 let durationBadge = SpeechTranscriptionEngine.formatTimestamp(result.durationSeconds)
-                let header = "========================================\nFILE \(index + 1): \(result.filename) (\(durationBadge))\n========================================"
+                let langTag = result.wasLanguageAutoDetected
+                    ? "Auto-Detected: \(result.languageDisplayName)"
+                    : result.languageDisplayName
+                let header = "========================================\nFILE \(index + 1): \(result.filename) (\(durationBadge) • \(langTag))\n========================================"
                 fileSections.append("\(header)\n\n\(body.isEmpty ? "[No speech detected]" : body)")
             } else if !body.isEmpty {
                 fileSections.append(body)
@@ -98,6 +109,7 @@ public struct AudioTranscriberTool: ToolboxTool {
 
         let elapsed = Date().timeIntervalSince(startClock)
         let wordCount = unifiedText.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+        let languagesSummary = usedLanguageCodes.isEmpty ? "Auto" : usedLanguageCodes.joined(separator: "+")
 
         onProgress(
             ToolProgress(
@@ -105,7 +117,7 @@ public struct AudioTranscriberTool: ToolboxTool {
                 currentStepDescription: "Unified transcript ready",
                 processedUnits: totalFiles,
                 totalUnits: totalFiles,
-                hardwareEngineLabel: "Completed"
+                hardwareEngineLabel: "Completed Locally"
             )
         )
 
@@ -116,9 +128,9 @@ public struct AudioTranscriberTool: ToolboxTool {
             previewText: unifiedText,
             metrics: [
                 OutputMetric(label: "Inputs", value: "\(totalFiles)"),
-                OutputMetric(label: "Audio Length", value: SpeechTranscriptionEngine.formatTimestamp(cumulativeAudioDuration)),
-                OutputMetric(label: "Words", value: "\(wordCount)"),
-                OutputMetric(label: "Elapsed", value: String(format: "%.1fs", elapsed))
+                OutputMetric(label: "Language", value: languagesSummary),
+                OutputMetric(label: "Length", value: SpeechTranscriptionEngine.formatTimestamp(cumulativeAudioDuration)),
+                OutputMetric(label: "Words", value: "\(wordCount)")
             ],
             elapsedSeconds: elapsed
         )

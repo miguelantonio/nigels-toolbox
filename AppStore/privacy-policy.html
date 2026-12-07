@@ -58,43 +58,48 @@
 </head>
 <body>
   <main>
-    <span class="badge">100% On-Device • Zero Data Collection</span>
+    <span class="badge">Free Forever • On-Device Processing • Zero Developer Servers</span>
     <h1>Nigel’s Toolbox — Privacy Policy</h1>
-    <p><strong>Effective Date:</strong> December 5, 2026</p>
+    <p><strong>Effective Date:</strong> December 7, 2026</p>
 
-    <h2>1. Zero Data Collection &amp; Zero External API Calls</h2>
+    <h2>1. Zero Developer Data Collection</h2>
     <p>
-      <strong>Nigel’s Toolbox</strong> does not collect, transmit, store, sell, or share any personal information, files, audio recordings, transcripts, images, videos, PDFs, or documents. The application contains zero analytics SDKs, zero advertising trackers, and makes zero external API or network calls.
+      <strong>Nigel’s Toolbox</strong> is free, open-source noncommercial software. The developer operates zero backend servers and does not collect, transmit, store, log, sell, or share any personal information, files, audio recordings, transcripts, images, videos, PDFs, or contracts. There are zero analytics SDKs and zero advertising trackers.
     </p>
 
-    <h2>2. Strictly Local On-Device Processing</h2>
+    <h2>2. 100% Local On-Device Tool Execution</h2>
     <p>
-      Every tool in Nigel’s Toolbox executes 100% locally on your iPhone using native Apple hardware frameworks:
+      All six processing tools execute strictly locally on your iPhone using native Apple Silicon hardware frameworks:
     </p>
     <ul>
-      <li><strong>Audio &amp; Video Transcription:</strong> Processed strictly on-device via Apple’s offline Speech frameworks. Audio never leaves your device.</li>
+      <li><strong>Audio &amp; Video Transcription (with Auto-Detect Language):</strong> Processed strictly on-device via Apple’s offline Speech and NaturalLanguage frameworks. Audio never leaves your iPhone.</li>
       <li><strong>Image &amp; PDF OCR:</strong> Processed locally on the Apple Neural Engine via Apple Vision and PDFKit.</li>
       <li><strong>Contract Redliner:</strong> Document comparison and <code>.docx</code> redline generation occur strictly in local device memory and storage.</li>
       <li><strong>Photo &amp; Video Metadata Cleaner:</strong> EXIF, GPS, and QuickTime telemetry removal runs locally via Apple ImageIO and AVFoundation.</li>
     </ul>
 
-    <h2>3. Device Permissions</h2>
+    <h2>3. Optional Google Drive Sign-In (Direct Device-to-Google OAuth)</h2>
+    <p>
+      If you choose to tap <strong>Google Drive</strong> to import files from your Google Account, your iPhone authenticates directly with Google via OAuth 2.0 PKCE using read-only scope (<code>https://www.googleapis.com/auth/drive.readonly</code>). Your OAuth token is stored exclusively inside your iPhone’s encrypted local Keychain and is used solely to list your Drive files and download the specific files you select onto your device for local processing. You can sign out at any time inside the app to delete the Keychain token immediately.
+    </p>
+
+    <h2>4. Device Permissions</h2>
     <ul>
-      <li><strong>Microphone:</strong> Used solely when you choose to record audio clips inside the built-in Audio Recorder.</li>
-      <li><strong>Speech Recognition:</strong> Used exclusively in offline on-device recognition mode to transcribe files you select.</li>
+      <li><strong>Microphone:</strong> Used solely when you record audio clips inside the built-in Audio Recorder.</li>
+      <li><strong>Speech Recognition:</strong> Used exclusively in offline on-device recognition mode to auto-detect spoken language and transcribe files you select.</li>
       <li><strong>Camera:</strong> Used solely when you scan physical document pages into OCR or PDF tools.</li>
       <li><strong>Photo Library:</strong> Used only to import media you explicitly select via the system picker or to save metadata-cleaned media back to your library at your request.</li>
     </ul>
 
-    <h2>4. File Storage &amp; Deletion</h2>
+    <h2>5. License</h2>
     <p>
-      Temporary staged input files live strictly inside your iPhone’s private app sandbox and are automatically purged when cleared or after 24 hours. Generated outputs are saved locally on your device until you delete or export them.
+      Nigel’s Toolbox is distributed free of charge under the <strong>PolyForm Noncommercial License 1.0.0</strong>—free to use, study, modify, and share for noncommercial purposes.
     </p>
 
-    <h2 id="support">5. Support &amp; Contact</h2>
+    <h2 id="support">6. Support &amp; Contact</h2>
     <p>
-      For questions, support, or feedback regarding Nigel’s Toolbox, contact: <strong>support@yourdomain.com</strong>
-      <em>(Replace with your support email address before publishing this page.)</em>
+      For questions, bug reports, or contributions, visit the GitHub repository at
+      <a href="https://github.com/miguelantonio/nigels-toolbox">https://github.com/miguelantonio/nigels-toolbox</a>.
     </p>
   </main>
 </body>
