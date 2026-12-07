@@ -1,0 +1,20 @@
+# Xcode & Swift user-specific state
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Build artifacts
+build/
+DerivedData/
+.build/
+.swiftpm/
+
+# macOS Finder metadata
+.DS_Store
+.AppleDouble
+.LSOverride
