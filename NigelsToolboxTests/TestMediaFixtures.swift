@@ -307,6 +307,75 @@ enum TestMediaFixtures {
         return wrapAsInputItem(url: url, kind: .wordDocument)
     }
 
+    static func makeRTFContract(
+        paragraphs: [String],
+        filename: String,
+        in directory: URL
+    ) throws -> InputFileItem {
+        let body = paragraphs.joined(separator: "\\par\n")
+        let rtf = "{\\rtf1\\ansi\\deff0 {\\fonttbl{\\f0 Helvetica;}}\\f0\\fs24 \(body)}"
+        let url = directory.appendingPathComponent(filename)
+        try Data(rtf.utf8).write(to: url, options: .atomic)
+        return wrapAsInputItem(url: url, kind: .wordDocument)
+    }
+
+    static func makeODTContract(
+        paragraphs: [String],
+        filename: String,
+        in directory: URL
+    ) throws -> InputFileItem {
+        let body = paragraphs.map { p in
+            let escaped = p
+                .replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+            return "<text:p>\(escaped)</text:p>"
+        }.joined(separator: "\n")
+
+        let contentXML = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+          <office:body>
+            <office:text>
+              \(body)
+            </office:text>
+          </office:body>
+        </office:document-content>
+        """
+
+        let zipData = MinimalZIPArchive.createArchive(entries: [
+            .init(path: "mimetype", data: Data("application/vnd.oasis.opendocument.text".utf8), preferStored: true),
+            .init(path: "content.xml", data: Data(contentXML.utf8))
+        ])
+
+        let url = directory.appendingPathComponent(filename)
+        try zipData.write(to: url, options: .atomic)
+        return wrapAsInputItem(url: url, kind: .wordDocument)
+    }
+
+    static func makeRotatedScannedPDF(
+        pageLines: [String],
+        rotationDegrees: Int,
+        filename: String,
+        in directory: URL
+    ) throws -> InputFileItem {
+        let basePDFItem = try makeScannedBitmapOnlyPDF(
+            pageLines: pageLines,
+            filename: "_unrotated_\(filename)",
+            in: directory
+        )
+        guard let pdfDoc = PDFDocument(url: basePDFItem.stagedURL),
+              let page = pdfDoc.page(at: 0) else {
+            throw NSError(domain: "TestMediaFixtures", code: 8)
+        }
+        page.rotation = rotationDegrees
+        let rotatedURL = directory.appendingPathComponent(filename)
+        guard pdfDoc.write(to: rotatedURL) else {
+            throw NSError(domain: "TestMediaFixtures", code: 9)
+        }
+        return wrapAsInputItem(url: rotatedURL, kind: .pdf)
+    }
+
     // MARK: - 6. Synthetic Stereo 44.1 kHz WAV With Silent Pause Valley
 
     static func makeStereoWAVWithSilentPause(

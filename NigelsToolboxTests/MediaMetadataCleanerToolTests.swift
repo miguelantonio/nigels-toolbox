@@ -118,4 +118,55 @@ final class MediaMetadataCleanerToolTests: XCTestCase {
         )
         XCTAssertNotNil(reportInsideZip, "ZIP bundle must include Metadata_Audit_Report.txt")
     }
+
+    func testBatchCleanerWithIdenticalFilenamesProducesDistinctOutputFiles() async throws {
+        let dirA = workspaceURL.appendingPathComponent("A", isDirectory: true)
+        let dirB = workspaceURL.appendingPathComponent("B", isDirectory: true)
+        try FileManager.default.createDirectory(at: dirA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dirB, withIntermediateDirectories: true)
+
+        let photo1 = try TestMediaFixtures.makeMetadataRichJPEG(filename: "IMG_0001.jpg", in: dirA)
+        let photo2 = try TestMediaFixtures.makeMetadataRichJPEG(filename: "IMG_0001.jpg", in: dirB)
+
+        let tool = MediaMetadataCleanerTool()
+        var options = tool.makeDefaultOptions()
+        options.metadataOutputMode = .individualMediaFiles
+
+        let artifact = try await tool.execute(inputs: [photo1, photo2], options: options) { _ in }
+        createdOutputURLs.append(contentsOf: artifact.allFileURLs)
+
+        XCTAssertEqual(artifact.allFileURLs.count, 2)
+        XCTAssertNotEqual(artifact.allFileURLs[0].path, artifact.allFileURLs[1].path)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: artifact.allFileURLs[0].path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: artifact.allFileURLs[1].path))
+    }
+
+    func testMetadataCleanerRejectsEmptyAndCorruptInputs() async throws {
+        let tool = MediaMetadataCleanerTool()
+        do {
+            _ = try await tool.execute(inputs: [], options: tool.makeDefaultOptions()) { _ in }
+            XCTFail("Expected noInputFiles")
+        } catch let error as ToolboxExecutionError {
+            if case .noInputFiles = error {
+                // Expected
+            } else {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+
+        let badURL = workspaceURL.appendingPathComponent("Corrupt.jpg")
+        try Data("NOT_AN_IMAGE".utf8).write(to: badURL)
+        let badItem = TestMediaFixtures.wrapAsInputItem(url: badURL, kind: .image)
+
+        do {
+            _ = try await tool.execute(inputs: [badItem], options: tool.makeDefaultOptions()) { _ in }
+            XCTFail("Expected unreadableMediaFile for corrupt JPEG")
+        } catch let error as ToolboxExecutionError {
+            if case .unreadableMediaFile = error {
+                // Expected
+            } else {
+                XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
 }

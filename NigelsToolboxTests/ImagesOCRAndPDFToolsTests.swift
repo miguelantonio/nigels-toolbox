@@ -142,4 +142,63 @@ final class ImagesOCRAndPDFToolsTests: XCTestCase {
         let pagesMetric = artifact.metrics.first(where: { $0.label == "Pages (Dig/OCR)" })
         XCTAssertEqual(pagesMetric?.value, "1/1")
     }
+
+    func testPDFTextAndOCRHandlesRotatedScannedPage() async throws {
+        let rotatedPDF = try TestMediaFixtures.makeRotatedScannedPDF(
+            pageLines: ["ROTATED SCAN PAGE 8844", "UPRIGHT OCR CHECK"],
+            rotationDegrees: 90,
+            filename: "Rotated90.pdf",
+            in: workspaceURL
+        )
+
+        let tool = PDFTextAndOCRTool()
+        var options = tool.makeDefaultOptions()
+        options.pdfExtractionMode = .forceFullOCR
+
+        let artifact = try await tool.execute(inputs: [rotatedPDF], options: options) { _ in }
+        createdOutputURLs.append(artifact.fileURL)
+
+        let text = try String(contentsOf: artifact.fileURL, encoding: .utf8)
+        XCTAssertTrue(text.localizedCaseInsensitiveContains("8844") || text.localizedCaseInsensitiveContains("ROTATED"))
+    }
+
+    func testCorruptPDFThrowsUnreadableMediaFile() async throws {
+        let badURL = workspaceURL.appendingPathComponent("Broken.pdf")
+        try Data("NOT_A_PDF".utf8).write(to: badURL)
+        let badItem = TestMediaFixtures.wrapAsInputItem(url: badURL, kind: .pdf)
+
+        let tool = PDFTextAndOCRTool()
+        do {
+            _ = try await tool.execute(inputs: [badItem], options: tool.makeDefaultOptions()) { _ in }
+            XCTFail("Expected unreadableMediaFile for corrupt PDF")
+        } catch let error as ToolboxExecutionError {
+            if case .unreadableMediaFile = error {
+                // Expected
+            } else {
+                XCTFail("Unexpected error case: \(error)")
+            }
+        }
+    }
+
+    func testImageAndPDFToolsRejectEmptyInputs() async {
+        let tools: [any ToolboxTool] = [
+            ImagesOCRToTextTool(),
+            ImagesToTextPDFTool(),
+            PDFTextAndOCRTool()
+        ]
+        for tool in tools {
+            do {
+                _ = try await tool.execute(inputs: [], options: tool.makeDefaultOptions()) { _ in }
+                XCTFail("Expected noInputFiles for \(tool.id)")
+            } catch let error as ToolboxExecutionError {
+                if case .noInputFiles = error {
+                    // Expected
+                } else {
+                    XCTFail("Unexpected error for \(tool.id): \(error)")
+                }
+            } catch {
+                XCTFail("Unexpected non-toolbox error for \(tool.id): \(error)")
+            }
+        }
+    }
 }
