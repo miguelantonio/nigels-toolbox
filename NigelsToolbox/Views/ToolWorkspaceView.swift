@@ -1,10 +1,9 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Unified, thumb-friendly workspace for any `ToolboxTool`:
-/// Adaptive multi-source input grid (Files, iOS Audio Recorder, Photos/Videos, Document Camera Scanner),
-/// dedicated 2-slot Original vs Revised picker for Contract Redliner, reorderable queue, clean progressive options,
-/// and strictly 100% local Apple Silicon execution bar.
+/// Focused, distraction-free workspace for any `ToolboxTool`.
+/// Features zero-scroll source actions, dedicated 2-slot comparison for Contract Redliner,
+/// progressive options disclosure, async locale loading, and 100% offline on-device execution.
 public struct ToolWorkspaceView: View {
     public let tool: any ToolboxTool
     @Bindable public var router: AppRouter
@@ -19,6 +18,7 @@ public struct ToolWorkspaceView: View {
     @State private var completionHapticCounter: Int = 0
     @State private var swapHapticCounter: Int = 0
     @State private var showingAdvancedOptions: Bool = false
+    @State private var supportedSpeechLocales: [Locale] = []
 
     // Source sheets
     @State private var showingFilesPicker: Bool = false
@@ -30,9 +30,6 @@ public struct ToolWorkspaceView: View {
     // Output presentation & sharing
     @State private var showingOutputInspector: Bool = false
     @State private var showingShareSheet: Bool = false
-    @State private var showingFileExporter: Bool = false
-
-    private let supportedSpeechLocales = SpeechTranscriptionEngine.supportedLocales()
 
     private struct SourceButtonDescriptor: Identifiable {
         let id: String
@@ -87,13 +84,13 @@ public struct ToolWorkspaceView: View {
 
     public var body: some View {
         List {
-            toolSummaryBannerSection
-
             if isContractRedliner {
                 contractComparisonSlotsSection
             } else {
                 inputSourcesGridSection
-                queuedFilesSection
+                if !queuedInputs.isEmpty || isImportingPhotos {
+                    queuedFilesSection
+                }
             }
 
             if !tool.configurableFields.isEmpty {
@@ -123,6 +120,15 @@ public struct ToolWorkspaceView: View {
         }
         .sensoryFeedback(.success, trigger: completionHapticCounter)
         .sensoryFeedback(.impact(weight: .light), trigger: swapHapticCounter)
+        .task {
+            // Load offline speech locales asynchronously ONLY for Audio Transcriber (prevents main-thread nav hitch!)
+            if tool.configurableFields.contains(.speechLocale) && supportedSpeechLocales.isEmpty {
+                let loaded = await Task.detached(priority: .utility) {
+                    SpeechTranscriptionEngine.supportedLocales()
+                }.value
+                supportedSpeechLocales = loaded
+            }
+        }
         .dropDestination(for: URL.self) { urls, _ in
             stagePickedURLs(urls, origin: .sharedExternal, targetSlot: nil)
             return true
@@ -130,7 +136,11 @@ public struct ToolWorkspaceView: View {
         // 1. Local & iCloud Files Picker
         .sheet(isPresented: $showingFilesPicker) {
             let targetSlot = targetSlotIndexForFilesPicker
-            DocumentPickerView(contentTypes: pickerContentTypes, originTag: .files) { urls, origin in
+            DocumentPickerView(
+                contentTypes: pickerContentTypes,
+                originTag: .files,
+                allowsMultipleSelection: !(isContractRedliner && targetSlot == 1)
+            ) { urls, origin in
                 stagePickedURLs(urls, origin: origin, targetSlot: targetSlot)
             }
         }
@@ -166,61 +176,16 @@ public struct ToolWorkspaceView: View {
                 OutputResultSheet(artifact: artifact, accentColor: tool.tint.color)
             }
         }
-        // Direct Send to Other Apps Sheet
+        // Direct Share Sheet
         .sheet(isPresented: $showingShareSheet) {
             if let artifact = latestArtifact {
                 ActivityShareSheet(activityItems: artifact.allFileURLs)
             }
         }
-        // Save to Files Exporter
-        .fileExporter(
-            isPresented: $showingFileExporter,
-            document: latestArtifact.map { ArtifactExportDocument(fileURL: $0.fileURL) },
-            contentType: latestArtifact?.utType ?? tool.outputUTType,
-            defaultFilename: latestArtifact?.fileURL.lastPathComponent ?? "Output"
-        ) { _ in }
         .onDisappear {
             if isRunning {
                 executionTask?.cancel()
             }
-        }
-    }
-
-    // MARK: - Tool Summary Banner
-
-    private var toolSummaryBannerSection: some View {
-        Section {
-            HStack(alignment: .center, spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(tool.tint.color.opacity(0.15))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: tool.systemImage)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(tool.tint.color)
-                }
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(tool.subtitle)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 6) {
-                        Label(L10n.tr("100% On-Device"), systemImage: "lock.shield.fill")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.green)
-
-                        Text("•")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-
-                        Text(tool.outputBadge)
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(tool.tint.color)
-                    }
-                }
-            }
-            .padding(.vertical, 2)
         }
     }
 
@@ -232,7 +197,7 @@ public struct ToolWorkspaceView: View {
                 contractSlotCard(
                     slotIndex: 0,
                     roleTitle: L10n.tr("1. Original Document"),
-                    placeholderSubtitle: L10n.tr("Tap to choose baseline PDF or Word file"),
+                    placeholderSubtitle: L10n.tr("Choose baseline PDF or Word file"),
                     badgeColor: .secondary,
                     item: queuedInputs.indices.contains(0) ? queuedInputs[0] : nil
                 )
@@ -264,12 +229,12 @@ public struct ToolWorkspaceView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, 2)
 
                 contractSlotCard(
                     slotIndex: 1,
                     roleTitle: L10n.tr("2. Revised Document"),
-                    placeholderSubtitle: L10n.tr("Tap to choose updated PDF or Word file"),
+                    placeholderSubtitle: L10n.tr("Choose updated PDF or Word file"),
                     badgeColor: tool.tint.color,
                     item: queuedInputs.indices.contains(1) ? queuedInputs[1] : nil
                 )
@@ -282,13 +247,14 @@ public struct ToolWorkspaceView: View {
                 if !queuedInputs.isEmpty {
                     Button(L10n.tr("Clear All"), role: .destructive) {
                         router.clearInputs(for: tool.id)
+                        latestArtifact = nil
                     }
                     .font(.caption.weight(.semibold))
                     .textCase(nil)
                 }
             }
         } footer: {
-            Text(L10n.tr("Supports .pdf (digital or scanned), .docx, .doc, .rtf, .odt, and .txt—even comparing a PDF against a Word document."))
+            Text(L10n.tr("Supports PDF, DOCX, DOC, RTF, ODT, and TXT — including mixed formats."))
         }
     }
 
@@ -299,7 +265,7 @@ public struct ToolWorkspaceView: View {
         badgeColor: Color,
         item: InputFileItem?
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(roleTitle)
                     .font(.caption.weight(.bold))
@@ -373,17 +339,17 @@ public struct ToolWorkspaceView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-                .padding(12)
+                .padding(11)
                 .background(
                     Color(.tertiarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                 )
             }
             .buttonStyle(.plain)
         }
     }
 
-    // MARK: - Adaptive Multi-Source Grid (Zero Horizontal Scroll)
+    // MARK: - Adaptive Multi-Source Grid
 
     private var availableSourceButtons: [SourceButtonDescriptor] {
         var buttons: [SourceButtonDescriptor] = []
@@ -429,7 +395,7 @@ public struct ToolWorkspaceView: View {
                 SourceButtonDescriptor(
                     id: "scanner",
                     title: L10n.tr("Scan Pages"),
-                    subtitle: L10n.tr("Camera Scanner"),
+                    subtitle: L10n.tr("Camera"),
                     systemImage: "doc.viewfinder",
                     tint: .orange
                 ) {
@@ -487,7 +453,7 @@ public struct ToolWorkspaceView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             Color(.tertiarySystemGroupedBackground),
-                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                         )
                     }
                     .buttonStyle(.plain)
@@ -496,54 +462,41 @@ public struct ToolWorkspaceView: View {
             .padding(.vertical, 4)
             .listRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
         } header: {
-            Text(L10n.tr("1. Add Files"))
+            Text(L10n.tr("Add Files"))
         } footer: {
-            Text(L10n.tr("Everything runs locally on your iPhone—no uploads, no accounts, and no APIs. You can also send files here from any app using the iOS Share Sheet."))
+            Text(L10n.tr("Runs 100% offline on your iPhone. Also works from the iOS Share Sheet."))
         }
     }
 
-    // MARK: - Queued Files List
+    // MARK: - Queued Files List (Shown only once files are added or importing)
 
     private var queuedFilesSection: some View {
         Section {
             if isImportingPhotos {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text(L10n.tr("Importing selected media locally from Photos…"))
+                    Text(L10n.tr("Importing from Photos…"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            if queuedInputs.isEmpty && !isImportingPhotos {
-                HStack(spacing: 12) {
-                    Image(systemName: "tray")
-                        .font(.title3)
-                        .foregroundStyle(.tertiary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.tr("No Files Selected Yet"))
-                            .font(.subheadline.weight(.medium))
-                        Text(L10n.tr("Tap a source button above to add one or more files."))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+            ForEach(Array(queuedInputs.enumerated()), id: \.element.id) { index, item in
+                InputQueueRow(
+                    index: index,
+                    item: item,
+                    accentColor: tool.tint.color,
+                    roleLabel: nil
+                )
+            }
+            .onDelete { offsets in
+                router.removeInputs(at: offsets, for: tool.id)
+                if queuedInputs.isEmpty {
+                    latestArtifact = nil
                 }
-                .padding(.vertical, 8)
-            } else {
-                ForEach(Array(queuedInputs.enumerated()), id: \.element.id) { index, item in
-                    InputQueueRow(
-                        index: index,
-                        item: item,
-                        accentColor: tool.tint.color,
-                        roleLabel: nil
-                    )
-                }
-                .onDelete { offsets in
-                    router.removeInputs(at: offsets, for: tool.id)
-                }
-                .onMove { source, destination in
-                    router.moveInputs(from: source, to: destination, for: tool.id)
-                }
+            }
+            .onMove { source, destination in
+                router.moveInputs(from: source, to: destination, for: tool.id)
             }
         } header: {
             HStack {
@@ -552,6 +505,7 @@ public struct ToolWorkspaceView: View {
                 if !queuedInputs.isEmpty {
                     Button(L10n.tr("Clear All"), role: .destructive) {
                         router.clearInputs(for: tool.id)
+                        latestArtifact = nil
                     }
                     .font(.caption.weight(.semibold))
                     .textCase(nil)
@@ -559,7 +513,7 @@ public struct ToolWorkspaceView: View {
             }
         } footer: {
             if queuedInputs.count > 1 {
-                Text(L10n.tr("Swipe left on a file to remove it, or tap Edit to reorder how files are merged."))
+                Text(L10n.tr("Swipe left to remove, or tap Edit to reorder."))
             }
         }
     }
@@ -567,7 +521,7 @@ public struct ToolWorkspaceView: View {
     // MARK: - Progressive Options Section
 
     private var optionsSection: some View {
-        Section(L10n.tr("2. Options")) {
+        Section(L10n.tr("Options")) {
             ForEach(primaryOptionFields, id: \.self) { field in
                 optionControl(for: field)
             }
@@ -603,23 +557,25 @@ public struct ToolWorkspaceView: View {
                     )
                 )
                 .tag("system")
-                Divider()
-                ForEach(supportedSpeechLocales, id: \.identifier) { locale in
-                    Text(Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)
-                        .tag(locale.identifier)
+                if !supportedSpeechLocales.isEmpty {
+                    Divider()
+                    ForEach(supportedSpeechLocales, id: \.identifier) { locale in
+                        Text(Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier)
+                            .tag(locale.identifier)
+                    }
                 }
             }
 
         case .includeSectionHeaders:
             Toggle(
                 isContractRedliner
-                    ? L10n.tr("Include Summary Header Block")
-                    : L10n.tr("Include File & Page Headers"),
+                    ? L10n.tr("Include Summary Header")
+                    : L10n.tr("Include File Headers"),
                 isOn: $options.includeSectionHeaders
             )
 
         case .includeTimestamps:
-            Toggle(L10n.tr("Include Audio Timestamps"), isOn: $options.includeTimestamps)
+            Toggle(L10n.tr("Include Timestamps"), isOn: $options.includeTimestamps)
 
         case .ocrRecognitionSpeed:
             Picker(L10n.tr("OCR Accuracy"), selection: $options.ocrSpeed) {
@@ -655,7 +611,7 @@ public struct ToolWorkspaceView: View {
             }
 
         case .redlineMarkupStyle:
-            Picker(L10n.tr("DOCX Redline Style"), selection: $options.redlineMarkupStyle) {
+            Picker(L10n.tr("Redline Style"), selection: $options.redlineMarkupStyle) {
                 ForEach(RedlineMarkupStyle.allCases) { style in
                     Text(style.localizedLabel).tag(style)
                 }
@@ -677,22 +633,20 @@ public struct ToolWorkspaceView: View {
             if isRunning, let progress = liveProgress {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Label(progress.hardwareEngineLabel, systemImage: "cpu.fill")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(tool.tint.color)
+                        Text(progress.currentStepDescription)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
                         Spacer()
                         Text("\(Int(progress.fractionCompleted * 100))%")
                             .font(.caption.monospacedDigit().weight(.bold))
+                            .foregroundStyle(tool.tint.color)
                     }
 
                     ProgressView(value: progress.fractionCompleted)
                         .tint(tool.tint.color)
 
                     HStack {
-                        Text(progress.currentStepDescription)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
                         Spacer()
                         Button(L10n.tr("Cancel"), role: .cancel) {
                             executionTask?.cancel()
@@ -701,7 +655,7 @@ public struct ToolWorkspaceView: View {
                     }
                 }
                 .padding(12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             } else {
                 if let artifact = latestArtifact {
                     readyOutputBanner(artifact)
@@ -712,12 +666,15 @@ public struct ToolWorkspaceView: View {
                     runTool()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: needsMoreFiles ? "arrow.up.circle" : "bolt.fill")
+                        Image(systemName: needsMoreFiles ? "plus.circle" : "play.fill")
+                            .font(.subheadline.weight(.semibold))
                         Text(primaryButtonTitle(needsMoreFiles: needsMoreFiles))
                             .fontWeight(.semibold)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                    .padding(.vertical, 13)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(tool.tint.color)
@@ -732,20 +689,31 @@ public struct ToolWorkspaceView: View {
     }
 
     private func primaryButtonTitle(needsMoreFiles: Bool) -> String {
-        if isContractRedliner {
-            if queuedInputs.isEmpty {
-                return L10n.tr("Select Original & Revised Documents")
-            } else if queuedInputs.count == 1 {
-                return L10n.tr("Select Revised Document to Compare")
+        let count = queuedInputs.count
+        switch tool.id {
+        case "pdf-contract-redliner":
+            if count == 0 {
+                return L10n.tr("Select 2 Documents")
+            } else if count == 1 {
+                return L10n.tr("Select Revised Document")
             } else {
-                return L10n.tr("Compare & Generate Redlined .DOCX")
+                return L10n.tr("Compare & Create .DOCX")
             }
+        case "audio-transcriber":
+            return needsMoreFiles ? L10n.tr("Add Audio or Video") : L10n.format("Transcribe (%lld)", count)
+        case "images-ocr-txt":
+            return needsMoreFiles ? L10n.tr("Add Images") : L10n.format("Extract Text (%lld)", count)
+        case "images-to-text-pdf":
+            return needsMoreFiles ? L10n.tr("Add Images") : L10n.format("Create PDF (%lld)", count)
+        case "pdfs-text-ocr-txt":
+            return needsMoreFiles ? L10n.tr("Add PDFs") : L10n.format("Extract Text (%lld)", count)
+        case "media-metadata-cleaner":
+            return needsMoreFiles ? L10n.tr("Add Photos or Videos") : L10n.format("Clean Metadata (%lld)", count)
+        default:
+            return needsMoreFiles
+                ? L10n.tr("Add Files")
+                : L10n.format("Generate %@ (%lld)", tool.outputBadge, count)
         }
-
-        if needsMoreFiles {
-            return L10n.format("Add Files to Generate %@", tool.outputBadge)
-        }
-        return L10n.format("Generate %@ (%lld)", tool.outputBadge, queuedInputs.count)
     }
 
     private func readyOutputBanner(_ artifact: ToolOutputArtifact) -> some View {
@@ -754,11 +722,12 @@ public struct ToolWorkspaceView: View {
                 .foregroundStyle(.green)
                 .font(.title3)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
                 Text(artifact.filename)
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
-                Text(L10n.format("%@ • Processed locally", artifact.formattedFileSize))
+                    .truncationMode(.middle)
+                Text(artifact.formattedFileSize)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -774,11 +743,12 @@ public struct ToolWorkspaceView: View {
             Button {
                 showingShareSheet = true
             } label: {
-                Label(L10n.tr("Share"), systemImage: "square.and.arrow.up")
+                Image(systemName: "square.and.arrow.up")
             }
             .buttonStyle(.borderedProminent)
             .tint(tool.tint.color)
             .controlSize(.small)
+            .accessibilityLabel(L10n.tr("Share"))
         }
         .padding(10)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -798,7 +768,10 @@ public struct ToolWorkspaceView: View {
         } else {
             errorBannerMessage = nil
             if isContractRedliner, let slot = targetSlot {
-                router.setSlotInputs(added, startingAt: slot, for: tool.id)
+                router.setSlotInputs(added, startingAt: slot, maxSlots: 2, for: tool.id)
+            } else if isContractRedliner {
+                let startSlot = min(queuedInputs.count, 1)
+                router.setSlotInputs(added, startingAt: startSlot, maxSlots: 2, for: tool.id)
             } else {
                 router.appendInputs(added, to: tool.id)
             }
@@ -814,10 +787,10 @@ public struct ToolWorkspaceView: View {
         isRunning = true
         liveProgress = ToolProgress(
             fractionCompleted: 0.01,
-            currentStepDescription: L10n.tr("Initializing local Apple Silicon pipeline…"),
+            currentStepDescription: L10n.tr("Starting…"),
             processedUnits: 0,
             totalUnits: inputsSnapshot.count,
-            hardwareEngineLabel: activeTool.hardwareSummary
+            hardwareEngineLabel: activeTool.title
         )
 
         let progressSink: @MainActor @Sendable (ToolProgress) -> Void = { update in

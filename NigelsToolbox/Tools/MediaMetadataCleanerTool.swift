@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 public struct MediaMetadataCleanerTool: ToolboxTool {
     public let id = "media-metadata-cleaner"
     public var title: String { L10n.tr("Photo & Video Metadata Cleaner") }
-    public var subtitle: String { L10n.tr("Strip GPS, EXIF, MakerApple & video telemetry tracks locally") }
+    public var subtitle: String { L10n.tr("Remove GPS location, camera EXIF, and video telemetry") }
     public let systemImage = "eye.slash.circle.fill"
     public let tint: ToolTint = .emerald
     public let category: ToolCategory = .privacyAndSecurity
@@ -21,7 +21,7 @@ public struct MediaMetadataCleanerTool: ToolboxTool {
     public let configurableFields: [ToolOptionField] = [
         .metadataCleanOutputMode
     ]
-    public var outputBadge: String { L10n.tr("Cleaned Media") }
+    public var outputBadge: String { L10n.tr("Clean") }
     public let outputUTType: UTType = .data
     public var hardwareSummary: String { L10n.tr("ImageIO Rebuild + Passthrough Remux") }
 

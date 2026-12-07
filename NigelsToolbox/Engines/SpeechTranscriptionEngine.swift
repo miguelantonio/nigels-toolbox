@@ -472,30 +472,49 @@ public enum SpeechTranscriptionEngine {
         url: URL,
         recognizer: SFSpeechRecognizer
     ) async throws -> ChunkRecognitionOutcome {
+        try Task.checkCancellation()
+
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.shouldReportPartialResults = false
         request.addsPunctuation = true
         request.requiresOnDeviceRecognition = true
 
-        let resumeGuard = OSAllocatedUnfairLock(initialState: false)
-        let taskHolder = OSAllocatedUnfairLock<SFSpeechRecognitionTask?>(initialState: nil)
+        struct RecognitionState {
+            var continuation: CheckedContinuation<ChunkRecognitionOutcome, Error>?
+            var task: SFSpeechRecognitionTask?
+            var cancelled: Bool = false
+        }
+
+        let stateLock = OSAllocatedUnfairLock<RecognitionState>(uncheckedState: RecognitionState())
 
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
+                let alreadyCancelled = stateLock.withLockUnchecked { state -> Bool in
+                    if state.cancelled {
+                        return true
+                    }
+                    state.continuation = continuation
+                    return false
+                }
+                if alreadyCancelled {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+
                 let task = recognizer.recognitionTask(with: request) { result, error in
                     if let result, result.isFinal {
-                        let shouldResume = resumeGuard.withLock { alreadyResumed -> Bool in
-                            guard !alreadyResumed else { return false }
-                            alreadyResumed = true
-                            return true
+                        let cont = stateLock.withLockUnchecked { state -> CheckedContinuation<ChunkRecognitionOutcome, Error>? in
+                            let c = state.continuation
+                            state.continuation = nil
+                            return c
                         }
-                        if shouldResume {
+                        if let cont {
                             let segments = result.bestTranscription.segments
                             let nonZeroConfidences = segments.map { Double($0.confidence) }.filter { $0 > 0.001 }
                             let avgConf = nonZeroConfidences.isEmpty
                                 ? 0.0
                                 : (nonZeroConfidences.reduce(0.0, +) / Double(nonZeroConfidences.count))
-                            continuation.resume(
+                            cont.resume(
                                 returning: ChunkRecognitionOutcome(
                                     text: result.bestTranscription.formattedString,
                                     meanConfidence: avgConf
@@ -506,25 +525,40 @@ public enum SpeechTranscriptionEngine {
                     }
 
                     if let error {
-                        let shouldResume = resumeGuard.withLock { alreadyResumed -> Bool in
-                            guard !alreadyResumed else { return false }
-                            alreadyResumed = true
-                            return true
+                        let cont = stateLock.withLockUnchecked { state -> CheckedContinuation<ChunkRecognitionOutcome, Error>? in
+                            let c = state.continuation
+                            state.continuation = nil
+                            return c
                         }
-                        if shouldResume {
+                        if let cont {
                             let nsError = error as NSError
                             if nsError.domain == "kAFAssistantErrorDomain" && (nsError.code == 1110 || nsError.code == 203) {
-                                continuation.resume(returning: ChunkRecognitionOutcome(text: "", meanConfidence: 0.0))
+                                cont.resume(returning: ChunkRecognitionOutcome(text: "", meanConfidence: 0.0))
                             } else {
-                                continuation.resume(throwing: error)
+                                cont.resume(throwing: error)
                             }
                         }
                     }
                 }
-                taskHolder.withLock { $0 = task }
+
+                let shouldCancelNow = stateLock.withLockUnchecked { state -> Bool in
+                    state.task = task
+                    return state.cancelled
+                }
+                if shouldCancelNow {
+                    task.cancel()
+                }
             }
         } onCancel: {
-            taskHolder.withLock { $0?.cancel() }
+            let (taskToCancel, contToResume) = stateLock.withLockUnchecked { state -> (SFSpeechRecognitionTask?, CheckedContinuation<ChunkRecognitionOutcome, Error>?) in
+                state.cancelled = true
+                let t = state.task
+                let c = state.continuation
+                state.continuation = nil
+                return (t, c)
+            }
+            taskToCancel?.cancel()
+            contToResume?.resume(throwing: CancellationError())
         }
     }
 

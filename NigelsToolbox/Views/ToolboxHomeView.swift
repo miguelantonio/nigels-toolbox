@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Root screen of Nigel's Toolbox: clean, thumb-friendly, searchable catalog of 100% offline hardware-accelerated tools.
+/// Root screen of Nigel's Toolbox: calm, focused, searchable catalog of 100% offline tools.
 public struct ToolboxHomeView: View {
     public let registry: ToolRegistry
     @Bindable public var router: AppRouter
@@ -31,8 +31,10 @@ public struct ToolboxHomeView: View {
     public var body: some View {
         NavigationStack(path: $router.navigationPath) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    statusAndQuickActionsHeader
+                VStack(alignment: .leading, spacing: 14) {
+                    if recentOutputsCount > 0 && searchQuery.isEmpty {
+                        recentOutputsCard
+                    }
 
                     categoryFilterStrip
 
@@ -40,7 +42,7 @@ public struct ToolboxHomeView: View {
                         ContentUnavailableView.search(text: searchQuery)
                             .padding(.top, 28)
                     } else {
-                        LazyVStack(spacing: 12) {
+                        LazyVStack(spacing: 10) {
                             ForEach(visibleTools.map { $0.id }, id: \.self) { toolID in
                                 if let tool = registry.tool(withID: toolID) {
                                     Button {
@@ -56,9 +58,11 @@ public struct ToolboxHomeView: View {
                             }
                         }
                     }
+
+                    footerTrustBadge
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 6)
+                .padding(.top, 4)
                 .padding(.bottom, 28)
             }
             .background(Color(.systemGroupedBackground))
@@ -66,7 +70,7 @@ public struct ToolboxHomeView: View {
             .searchable(
                 text: $searchQuery,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: Text(L10n.tr("Search tools (OCR, PDF, audio, DOCX, EXIF)…"))
+                prompt: Text(L10n.tr("Search tools…"))
             )
             .sensoryFeedback(.selection, trigger: selectedCategory)
             .toolbar {
@@ -74,7 +78,7 @@ public struct ToolboxHomeView: View {
                     Button {
                         showingAboutPrivacy = true
                     } label: {
-                        Label(L10n.tr("Privacy & Info"), systemImage: "shield.lefthalf.filled")
+                        Label(L10n.tr("Privacy & Info"), systemImage: "info.circle")
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -123,79 +127,49 @@ public struct ToolboxHomeView: View {
         recentOutputsCount = FileStagingService.listSavedOutputs().count
     }
 
-    private var statusAndQuickActionsHeader: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Label(L10n.tr("100% Offline • Free Forever"), systemImage: "lock.shield.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.green)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Color.green.opacity(0.12), in: Capsule())
+    private var recentOutputsCard: some View {
+        Button {
+            showingRecentOutputs = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 30, height: 30)
+                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
 
-                Spacer(minLength: 4)
-
-                HStack(spacing: 5) {
-                    Image(systemName: "memorychip")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.orange)
-                    Text(HardwareExecutionMonitor.liveHardwareStatusBadge)
-                        .font(.caption2.weight(.medium))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(L10n.tr("Recent Outputs"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(L10n.format("%lld saved file(s)", recentOutputsCount))
+                        .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
                 }
+
+                Spacer()
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-
-            if recentOutputsCount > 0 && searchQuery.isEmpty {
-                Button {
-                    showingRecentOutputs = true
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "clock.arrow.circlepath")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.orange)
-                            .frame(width: 30, height: 30)
-                            .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(L10n.tr("Recent Outputs"))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.primary)
-                            Text(L10n.format("%lld saved file(s) ready to preview or share", recentOutputsCount))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
+        .buttonStyle(.plain)
     }
 
     private var categoryFilterStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                categoryChip(
-                    title: L10n.tr("All Tools"),
-                    systemImage: "square.grid.2x2",
-                    isSelected: selectedCategory == nil
-                ) {
+                categoryChip(title: L10n.tr("All"), isSelected: selectedCategory == nil) {
                     selectedCategory = nil
                 }
 
                 ForEach(activeCategories) { category in
                     categoryChip(
                         title: category.localizedName,
-                        systemImage: category.systemImage,
                         isSelected: selectedCategory == category
                     ) {
                         selectedCategory = (selectedCategory == category) ? nil : category
@@ -207,15 +181,14 @@ public struct ToolboxHomeView: View {
 
     private func categoryChip(
         title: String,
-        systemImage: String,
         isSelected: Bool,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
+            Text(title)
                 .font(.subheadline.weight(isSelected ? .semibold : .regular))
                 .padding(.horizontal, 13)
-                .padding(.vertical, 8)
+                .padding(.vertical, 7)
                 .background(
                     isSelected ? Color.accentColor : Color(.secondarySystemGroupedBackground),
                     in: Capsule()
@@ -223,5 +196,18 @@ public struct ToolboxHomeView: View {
                 .foregroundStyle(isSelected ? Color.white : Color.primary)
         }
         .buttonStyle(.plain)
+    }
+
+    private var footerTrustBadge: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lock.shield.fill")
+                .font(.caption2)
+                .foregroundStyle(.green)
+            Text(L10n.tr("100% Offline • Free Forever"))
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
     }
 }

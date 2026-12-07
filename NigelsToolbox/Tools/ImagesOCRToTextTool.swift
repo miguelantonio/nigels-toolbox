@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 public struct ImagesOCRToTextTool: ToolboxTool {
     public let id = "images-ocr-txt"
     public var title: String { L10n.tr("Images OCR to TXT") }
-    public var subtitle: String { L10n.tr("Recognize text across multiple images into a single unified .txt") }
+    public var subtitle: String { L10n.tr("Extract text from photos or scans into one text file") }
     public let systemImage = "text.viewfinder"
     public let tint: ToolTint = .teal
     public let category: ToolCategory = .visionAndOCR
@@ -21,7 +21,7 @@ public struct ImagesOCRToTextTool: ToolboxTool {
         .usesLanguageCorrection,
         .includeSectionHeaders
     ]
-    public var outputBadge: String { L10n.tr("Unified .TXT") }
+    public let outputBadge = ".TXT"
     public let outputUTType: UTType = .utf8PlainText
     public var hardwareSummary: String { L10n.tr("Parallel Vision ANE + ImageIO") }
 

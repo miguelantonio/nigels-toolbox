@@ -118,14 +118,22 @@ public enum FileStagingService {
 
     /// Creates a uniquely named output file URL in the user-accessible `Documents/GeneratedOutputs` directory
     /// (which is also exposed to the iOS Files app via `UIFileSharingEnabled`).
+    /// Automatically disambiguates collisions within the same second (e.g., batch metadata cleaning).
     public static func makeOutputFileURL(prefix: String, fileExtension: String) -> URL {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         let stamp = formatter.string(from: Date())
         let cleanPrefix = sanitizeFilename(prefix)
-        let filename = "\(cleanPrefix)_\(stamp).\(fileExtension)"
-        return outputsDirectory.appendingPathComponent(filename)
+        let dir = outputsDirectory
+
+        var candidate = dir.appendingPathComponent("\(cleanPrefix)_\(stamp).\(fileExtension)")
+        var suffix = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = dir.appendingPathComponent("\(cleanPrefix)_\(stamp)_\(suffix).\(fileExtension)")
+            suffix += 1
+        }
+        return candidate
     }
 
     /// Lists all previously generated output files stored locally in `Documents/GeneratedOutputs`, newest first.

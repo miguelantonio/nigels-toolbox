@@ -105,7 +105,36 @@ final class NigelsToolboxTests: XCTestCase {
         router.setSlotInputs([second], startingAt: 1, for: "pdf-contract-redliner")
         XCTAssertEqual(router.inputs(for: "pdf-contract-redliner").map(\.originalFilename), ["Original_v1.pdf", "Revised_v2.docx"])
 
+        // Attempting to add a 3rd file to slot 1 must cap cleanly at 2 slots without orphaned items
+        let third = InputFileItem(
+            stagedURL: URL(fileURLWithPath: "/tmp/Stray_v3.pdf"),
+            originalFilename: "Stray_v3.pdf",
+            mediaKind: .pdf,
+            sourceOrigin: .files,
+            byteSize: 512
+        )
+        router.setSlotInputs([second, third], startingAt: 1, maxSlots: 2, for: "pdf-contract-redliner")
+        XCTAssertEqual(router.inputs(for: "pdf-contract-redliner").count, 2)
+
         router.swapFirstTwoInputs(for: "pdf-contract-redliner")
         XCTAssertEqual(router.inputs(for: "pdf-contract-redliner").map(\.originalFilename), ["Revised_v2.docx", "Original_v1.pdf"])
+    }
+
+    func testOutputFileURLDisambiguatesSameSecondCollisions() throws {
+        let firstURL = FileStagingService.makeOutputFileURL(prefix: "CollisionTest", fileExtension: "txt")
+        try Data("one".utf8).write(to: firstURL)
+        defer { try? FileManager.default.removeItem(at: firstURL) }
+
+        let secondURL = FileStagingService.makeOutputFileURL(prefix: "CollisionTest", fileExtension: "txt")
+        XCTAssertNotEqual(firstURL.lastPathComponent, secondURL.lastPathComponent)
+        XCTAssertTrue(secondURL.lastPathComponent.hasSuffix("_2.txt"))
+    }
+
+    func testZIPArchiveCaseInsensitiveAndBackslashLookup() {
+        let archive = MinimalZIPArchive.createArchive(entries: [
+            .init(path: "Word\\Document.xml", data: Data("<w:document/>".utf8))
+        ])
+        let extracted = MinimalZIPArchive.extractEntry(named: "word/document.xml", from: archive)
+        XCTAssertEqual(extracted.flatMap { String(data: $0, encoding: .utf8) }, "<w:document/>")
     }
 }

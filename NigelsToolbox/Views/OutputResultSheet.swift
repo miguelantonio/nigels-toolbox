@@ -97,7 +97,11 @@ public struct OutputResultSheet: View {
                 document: ArtifactExportDocument(fileURL: artifact.fileURL),
                 contentType: artifact.utType,
                 defaultFilename: artifact.fileURL.lastPathComponent
-            ) { _ in }
+            ) { result in
+                if case .success = result {
+                    savedToPhotosMessage = L10n.tr("Saved to Files.")
+                }
+            }
         }
     }
 
@@ -286,6 +290,8 @@ public struct OutputResultSheet: View {
                 } label: {
                     Label(L10n.tr("Save to Photos"), systemImage: "photo.badge.arrow.down")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -303,6 +309,8 @@ public struct OutputResultSheet: View {
                         systemImage: copiedConfirmation ? "checkmark" : "doc.on.doc"
                     )
                     .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -314,6 +322,8 @@ public struct OutputResultSheet: View {
                 } label: {
                     Label(L10n.tr("Save to Files"), systemImage: "folder.badge.plus")
                         .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -324,6 +334,8 @@ public struct OutputResultSheet: View {
             } label: {
                 Label(L10n.tr("Share"), systemImage: "square.and.arrow.up")
                     .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)

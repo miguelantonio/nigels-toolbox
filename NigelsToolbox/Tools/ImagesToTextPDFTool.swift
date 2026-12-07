@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 public struct ImagesToTextPDFTool: ToolboxTool {
     public let id = "images-to-text-pdf"
     public var title: String { L10n.tr("Images to Text PDF") }
-    public var subtitle: String { L10n.tr("Merge multiple images into a unified searchable or reflowed text PDF") }
+    public var subtitle: String { L10n.tr("Combine photos or scans into one searchable PDF") }
     public let systemImage = "doc.viewfinder.fill"
     public let tint: ToolTint = .orange
     public let category: ToolCategory = .pdfAndDocuments
@@ -22,7 +22,7 @@ public struct ImagesToTextPDFTool: ToolboxTool {
         .ocrRecognitionSpeed,
         .usesLanguageCorrection
     ]
-    public var outputBadge: String { L10n.tr("Unified .PDF") }
+    public let outputBadge = ".PDF"
     public let outputUTType: UTType = .pdf
     public var hardwareSummary: String { L10n.tr("Vision ANE + CoreGraphics PDF") }
 

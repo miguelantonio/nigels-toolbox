@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// In-app Privacy, Free Forever Guarantee, Support Contact, Hardware Architecture & GNU AGPLv3 License sheet.
+/// Clean, scannable in-app Privacy, Free Forever Guarantee, Support Contact & GNU AGPL-3.0 License sheet.
 public struct AboutPrivacySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var copiedSupportEmail: Bool = false
+    @State private var showingPermissions: Bool = false
 
     private let supportEmail = "contacto@miguel.cl"
     private let privacyPolicyURLString = "https://miguelantonio.github.io/nigels-toolbox/"
@@ -36,29 +37,29 @@ public struct AboutPrivacySheet: View {
                             }
                         }
 
-                        Text(L10n.tr("Every tool in Nigel’s Toolbox—audio transcription with automatic language detection, image & PDF OCR, searchable PDF creation, contract redlining, and photo/video metadata scrubbing—runs 100% locally on your iPhone’s Apple Silicon hardware. Zero cloud APIs, zero servers, zero analytics, and zero data collection."))
+                        Text(L10n.tr("All tools run strictly on your iPhone. Zero cloud APIs, zero servers, zero trackers, and zero data collection."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .padding(.top, 4)
+                            .padding(.top, 2)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 4)
                 }
 
                 Section(L10n.tr("Free Forever & Open Source")) {
                     VStack(alignment: .leading, spacing: 4) {
                         Label(L10n.tr("Free Forever • No In-App Purchases"), systemImage: "heart.fill")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.orange)
-                        Text(L10n.tr("Nigel’s Toolbox is completely free forever—with zero subscriptions, zero ads, zero paywalls, and zero in-app purchases."))
+                            .foregroundStyle(Color.accentColor)
+                        Text(L10n.tr("No subscriptions, no ads, and no in-app purchases—ever."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 2)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("GNU Affero General Public License v3.0 (AGPL-3.0)")
+                        Text("GNU AGPL-3.0")
                             .font(.subheadline.weight(.semibold))
-                        Text(L10n.tr("Open-source software licensed under AGPL-3.0. You are free to use, study, modify, and share the source code under the terms of the AGPL-3.0 license."))
+                        Text(L10n.tr("Free to use, study, modify, and share under the GNU AGPL-3.0 open-source license."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if let repoURL = URL(string: sourceRepoURLString) {
@@ -69,7 +70,7 @@ public struct AboutPrivacySheet: View {
                             .padding(.top, 2)
                         }
                     }
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 2)
                 }
 
                 Section(L10n.tr("Support & Privacy Policy")) {
@@ -85,7 +86,7 @@ public struct AboutPrivacySheet: View {
                             }
                         } icon: {
                             Image(systemName: "envelope.fill")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.accentColor)
                         }
 
                         Spacer()
@@ -123,51 +124,25 @@ public struct AboutPrivacySheet: View {
                     }
                 }
 
-                Section(L10n.tr("On-Device Hardware Frameworks")) {
-                    frameworkRow(
-                        title: "Speech, NaturalLanguage & Accelerate",
-                        detail: L10n.tr("Offline speech transcription, automatic spoken language detection, and vDSP silence splitting."),
-                        icon: "waveform.and.mic"
-                    )
-                    frameworkRow(
-                        title: "Vision & ImageIO",
-                        detail: L10n.tr("Parallel Neural Engine OCR and EXIF/GPS-free pixel container reconstruction."),
-                        icon: "text.viewfinder"
-                    )
-                    frameworkRow(
-                        title: "PDFKit, CoreGraphics & CoreText",
-                        detail: L10n.tr("Hybrid vector/OCR PDF extraction and 1:1 selectable OCR PDF generation."),
-                        icon: "doc.richtext"
-                    )
-                    frameworkRow(
-                        title: "Compression & OOXML",
-                        detail: L10n.tr("Local clause alignment, Myers word diffing, and ECMA-376 redlined .docx creation."),
-                        icon: "doc.on.doc.fill"
-                    )
-                    frameworkRow(
-                        title: "AVFoundation Passthrough",
-                        detail: L10n.tr("Lossless video stream remuxing that strips QuickTime GPS & timed telemetry tracks."),
-                        icon: "film"
-                    )
-                }
-
-                Section(L10n.tr("Optional Device Permissions")) {
-                    permissionRow(
-                        title: L10n.tr("Speech Recognition"),
-                        detail: L10n.tr("Used strictly in offline on-device mode to auto-detect language and transcribe selected audio or video files.")
-                    )
-                    permissionRow(
-                        title: L10n.tr("Microphone"),
-                        detail: L10n.tr("Used only when recording voice clips inside the built-in Audio Recorder.")
-                    )
-                    permissionRow(
-                        title: L10n.tr("Camera"),
-                        detail: L10n.tr("Used only when scanning physical pages with the built-in Document Scanner.")
-                    )
-                    permissionRow(
-                        title: L10n.tr("Photos (Add Only)"),
-                        detail: L10n.tr("Used only when you tap 'Save to Photos' after scrubbing photo or video metadata.")
-                    )
+                Section {
+                    DisclosureGroup(L10n.tr("Optional Device Permissions"), isExpanded: $showingPermissions) {
+                        permissionRow(
+                            title: L10n.tr("Speech Recognition"),
+                            detail: L10n.tr("Offline transcription and language detection.")
+                        )
+                        permissionRow(
+                            title: L10n.tr("Microphone"),
+                            detail: L10n.tr("Recording audio clips in the built-in recorder.")
+                        )
+                        permissionRow(
+                            title: L10n.tr("Camera"),
+                            detail: L10n.tr("Scanning paper documents for OCR or PDF.")
+                        )
+                        permissionRow(
+                            title: L10n.tr("Photos (Add Only)"),
+                            detail: L10n.tr("Saving cleaned photos and videos when requested.")
+                        )
+                    }
                 }
             }
             .navigationTitle(L10n.tr("Privacy & Info"))
@@ -179,24 +154,6 @@ public struct AboutPrivacySheet: View {
                 }
             }
         }
-    }
-
-    private func frameworkRow(title: String, detail: String, icon: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: icon)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.orange)
-                .frame(width: 24)
-                .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .padding(.vertical, 2)
     }
 
     private func permissionRow(title: String, detail: String) -> some View {

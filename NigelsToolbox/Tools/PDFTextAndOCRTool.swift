@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 public struct PDFTextAndOCRTool: ToolboxTool {
     public let id = "pdfs-text-ocr-txt"
     public var title: String { L10n.tr("PDFs Text & OCR") }
-    public var subtitle: String { L10n.tr("Extract digital text and Vision OCR from multiple PDFs into one unified .txt") }
+    public var subtitle: String { L10n.tr("Extract text from digital or scanned PDFs into one file") }
     public let systemImage = "doc.text.magnifyingglass"
     public let tint: ToolTint = .blue
     public let category: ToolCategory = .pdfAndDocuments
@@ -21,7 +21,7 @@ public struct PDFTextAndOCRTool: ToolboxTool {
         .usesLanguageCorrection,
         .includeSectionHeaders
     ]
-    public var outputBadge: String { L10n.tr("Unified .TXT") }
+    public let outputBadge = ".TXT"
     public let outputUTType: UTType = .utf8PlainText
     public var hardwareSummary: String { L10n.tr("PDFKit Vector + Vision ANE Hybrid") }
 

@@ -242,7 +242,7 @@ public enum PDFProcessingEngine {
         }
     }
 
-    /// Paginates clean reflowed OCR text across standard US Letter pages using TextKit / CoreText.
+    /// Paginates clean reflowed OCR text across standard US Letter pages using 100% thread-safe CoreText (`CTFramesetter`).
     private static func writeCleanTypographyPDF(
         text: String,
         documentTitle: String,
@@ -256,28 +256,33 @@ public enum PDFProcessingEngine {
         paragraphStyle.lineSpacing = 4.0
         paragraphStyle.paragraphSpacing = 8.0
 
+        let bodyFont = CTFontCreateUIFontForLanguage(.system, 11.5, nil)
+            ?? CTFontCreateWithName("Helvetica" as CFString, 11.5, nil)
         let bodyAttributes: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 11.5, weight: .regular),
-            .foregroundColor: UIColor.black,
+            NSAttributedString.Key(kCTFontAttributeName as String): bodyFont,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.08, alpha: 1.0),
             .paragraphStyle: paragraphStyle
         ]
 
-        let textStorage = NSTextStorage(string: text, attributes: bodyAttributes)
-        let layoutManager = NSLayoutManager()
-        textStorage.addLayoutManager(layoutManager)
+        let attrString = NSAttributedString(string: text, attributes: bodyAttributes)
+        let framesetter = CTFramesetterCreateWithAttributedString(attrString)
+        let totalLength = attrString.length
 
-        var containers: [NSTextContainer] = []
+        // Pre-compute page frame ranges so we can render accurate "Page X of Y" footers
+        let framePath = CGPath(rect: contentRect, transform: nil)
+        var pageFrames: [CTFrame] = []
+        var currentIndex = 0
         let maxSafetyPages = 2_000
-        while containers.count < maxSafetyPages {
-            let container = NSTextContainer(size: contentRect.size)
-            container.lineFragmentPadding = 0
-            layoutManager.addTextContainer(container)
-            containers.append(container)
 
-            let glyphRange = layoutManager.glyphRange(for: container)
-            if glyphRange.location + glyphRange.length >= layoutManager.numberOfGlyphs {
+        while currentIndex < totalLength && pageFrames.count < maxSafetyPages {
+            let range = CFRange(location: currentIndex, length: 0)
+            let frame = CTFramesetterCreateFrame(framesetter, range, framePath, nil)
+            let visibleRange = CTFrameGetVisibleStringRange(frame)
+            pageFrames.append(frame)
+            if visibleRange.length <= 0 {
                 break
             }
+            currentIndex += visibleRange.length
         }
 
         let format = UIGraphicsPDFRendererFormat()
@@ -287,30 +292,39 @@ public enum PDFProcessingEngine {
         ]
 
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
-        let footerAttributes: [NSAttributedString.Key: Any] = [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 9.0, weight: .regular),
-            .foregroundColor: UIColor.darkGray
+        let footerFont = CTFontCreateWithName("Helvetica" as CFString, 9.0, nil)
+        let footerAttrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): footerFont,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(gray: 0.42, alpha: 1.0)
         ]
 
+        let totalPages = max(pageFrames.count, 1)
         try renderer.writePDF(to: outputURL) { context in
-            let totalPages = max(containers.count, 1)
-            for (index, container) in containers.enumerated() {
+            if pageFrames.isEmpty {
                 context.beginPage()
-                let glyphRange = layoutManager.glyphRange(for: container)
-                layoutManager.drawBackground(forGlyphRange: glyphRange, at: contentRect.origin)
-                layoutManager.drawGlyphs(forGlyphRange: glyphRange, at: contentRect.origin)
+                return
+            }
+            for (index, frame) in pageFrames.enumerated() {
+                context.beginPage()
+                let cg = context.cgContext
+                cg.saveGState()
+                // Flip UIKit top-left CTM to CoreText bottom-left PDF coordinates
+                cg.translateBy(x: 0, y: pageRect.height)
+                cg.scaleBy(x: 1.0, y: -1.0)
+                cg.textMatrix = .identity
+                CTFrameDraw(frame, cg)
 
-                let footer = "Page \(index + 1) of \(totalPages)" as NSString
-                let footerSize = footer.size(withAttributes: footerAttributes)
-                let footerPoint = CGPoint(
-                    x: pageRect.midX - (footerSize.width * 0.5),
-                    y: pageRect.maxY - 34.0
+                let footerLine = CTLineCreateWithAttributedString(
+                    NSAttributedString(string: "\(index + 1) / \(totalPages)", attributes: footerAttrs)
                 )
-                footer.draw(at: footerPoint, withAttributes: footerAttributes)
+                let footerWidth = CGFloat(CTLineGetTypographicBounds(footerLine, nil, nil, nil))
+                cg.textPosition = CGPoint(x: pageRect.midX - (footerWidth * 0.5), y: 26.0)
+                CTLineDraw(footerLine, cg)
+                cg.restoreGState()
             }
         }
 
-        return max(containers.count, 1)
+        return totalPages
     }
 
     // MARK: - 2. Multiple PDFs -> Unified .TXT (Digital Text + Vision OCR Hybrid)
@@ -461,7 +475,8 @@ public enum PDFProcessingEngine {
         return true
     }
 
-    /// Rasterizes a `PDFPage` into an opaque white `CGContext` inside `autoreleasepool` and executes Vision OCR.
+    /// Rasterizes a `PDFPage` (respecting `/Rotate` orientation and `cropBox`) into an opaque white `CGContext`
+    /// inside `autoreleasepool` and executes Vision OCR.
     private static func ocrSinglePDFPage(
         _ page: PDFPage,
         scale: CGFloat,
@@ -471,15 +486,20 @@ public enum PDFProcessingEngine {
         var cgImage: CGImage?
 
         autoreleasepool {
-            let mediaBounds = page.bounds(for: .mediaBox)
-            let pixelWidth = max(Int((mediaBounds.width * scale).rounded(.up)), 1)
-            let pixelHeight = max(Int((mediaBounds.height * scale).rounded(.up)), 1)
+            let cropBounds = page.bounds(for: .cropBox)
+            let normalizedRotation = ((page.rotation % 360) + 360) % 360
+            let isRotated90or270 = (normalizedRotation == 90 || normalizedRotation == 270)
+            let orientedW = isRotated90or270 ? cropBounds.height : cropBounds.width
+            let orientedH = isRotated90or270 ? cropBounds.width : cropBounds.height
+
+            let rawPixelW = max(orientedW * scale, 1.0)
+            let rawPixelH = max(orientedH * scale, 1.0)
 
             // Cap extreme architectural blueprint page dimensions to 4096px to protect memory budget
-            let maxEdge = CGFloat(max(pixelWidth, pixelHeight))
+            let maxEdge = max(rawPixelW, rawPixelH)
             let clampedScale = maxEdge > 4096.0 ? (scale * (4096.0 / maxEdge)) : scale
-            let finalW = max(Int((mediaBounds.width * clampedScale).rounded(.up)), 1)
-            let finalH = max(Int((mediaBounds.height * clampedScale).rounded(.up)), 1)
+            let finalW = max(Int((orientedW * clampedScale).rounded(.up)), 1)
+            let finalH = max(Int((orientedH * clampedScale).rounded(.up)), 1)
 
             let colorSpace = CGColorSpaceCreateDeviceRGB()
             if let ctx = CGContext(
@@ -495,7 +515,8 @@ public enum PDFProcessingEngine {
                 ctx.fill(CGRect(x: 0, y: 0, width: finalW, height: finalH))
                 ctx.interpolationQuality = .high
                 ctx.scaleBy(x: clampedScale, y: clampedScale)
-                page.draw(with: .mediaBox, to: ctx)
+                ctx.concatenate(page.transform(for: .cropBox))
+                page.draw(with: .cropBox, to: ctx)
                 cgImage = ctx.makeImage()
             }
         }

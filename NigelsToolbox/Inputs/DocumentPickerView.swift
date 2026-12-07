@@ -7,15 +7,18 @@ import UniformTypeIdentifiers
 public struct DocumentPickerView: UIViewControllerRepresentable {
     public let contentTypes: [UTType]
     public let originTag: InputSourceOrigin
+    public let allowsMultipleSelection: Bool
     public let onPickURLs: ([URL], InputSourceOrigin) -> Void
 
     public init(
         contentTypes: [UTType],
         originTag: InputSourceOrigin = .files,
+        allowsMultipleSelection: Bool = true,
         onPickURLs: @escaping ([URL], InputSourceOrigin) -> Void
     ) {
         self.contentTypes = contentTypes
         self.originTag = originTag
+        self.allowsMultipleSelection = allowsMultipleSelection
         self.onPickURLs = onPickURLs
     }
 
@@ -28,7 +31,7 @@ public struct DocumentPickerView: UIViewControllerRepresentable {
         // Using `asCopy: false` combined with `startAccessingSecurityScopedResource()` + `NSFileCoordinator`
         // allows iOS file providers to materialize multi-selected files cleanly.
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: resolvedTypes, asCopy: false)
-        picker.allowsMultipleSelection = true
+        picker.allowsMultipleSelection = allowsMultipleSelection
         picker.shouldShowFileExtensions = true
         picker.delegate = context.coordinator
         return picker

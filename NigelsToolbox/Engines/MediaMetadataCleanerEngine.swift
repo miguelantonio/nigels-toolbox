@@ -314,7 +314,9 @@ public enum MediaMetadataCleanerEngine {
                 withMediaType: .video,
                 preferredTrackID: kCMPersistentTrackID_Invalid
             ) {
-                try compVideo.insertTimeRange(fullRange, of: srcVideo, at: .zero)
+                let trackRange = (try? await srcVideo.load(.timeRange)) ?? fullRange
+                let insertRange = trackRange.duration > .zero ? trackRange : fullRange
+                try compVideo.insertTimeRange(insertRange, of: srcVideo, at: .zero)
                 if let transform = try? await srcVideo.load(.preferredTransform) {
                     compVideo.preferredTransform = transform
                 }
@@ -327,7 +329,10 @@ public enum MediaMetadataCleanerEngine {
                 withMediaType: .audio,
                 preferredTrackID: kCMPersistentTrackID_Invalid
             ) {
-                try? compAudio.insertTimeRange(fullRange, of: srcAudio, at: .zero)
+                let trackRange = (try? await srcAudio.load(.timeRange)) ?? fullRange
+                let clampedDuration = CMTimeMinimum(trackRange.duration > .zero ? trackRange.duration : duration, duration)
+                let insertRange = CMTimeRange(start: trackRange.start >= .zero ? trackRange.start : .zero, duration: clampedDuration)
+                try? compAudio.insertTimeRange(insertRange, of: srcAudio, at: .zero)
             }
         }
 
@@ -340,29 +345,35 @@ public enum MediaMetadataCleanerEngine {
         let targetFileType: AVFileType = preferMOV ? .mov : .mp4
         let outExt = preferMOV ? "mov" : "mp4"
         let baseStem = (item.originalFilename as NSString).deletingPathExtension
-        let outputURL = FileStagingService.makeOutputFileURL(
+        var finalOutputURL = FileStagingService.makeOutputFileURL(
             prefix: "Clean_\(baseStem)",
             fileExtension: outExt
         )
 
-        if FileManager.default.fileExists(atPath: outputURL.path) {
-            try? FileManager.default.removeItem(at: outputURL)
+        if FileManager.default.fileExists(atPath: finalOutputURL.path) {
+            try? FileManager.default.removeItem(at: finalOutputURL)
         }
 
-        // Try lossless Passthrough remux first, falling back to hardware HighestQuality if container requires transcode
+        // Try lossless Passthrough remux first, falling back to hardware HighestQuality MP4 if container requires transcode
         let exported = (try? await runExportSession(
             composition: composition,
             preset: AVAssetExportPresetPassthrough,
-            outputURL: outputURL,
+            outputURL: finalOutputURL,
             fileType: targetFileType
         )) ?? false
 
         if !exported {
-            try? FileManager.default.removeItem(at: outputURL)
+            try? FileManager.default.removeItem(at: finalOutputURL)
+            if outExt != "mp4" {
+                finalOutputURL = FileStagingService.makeOutputFileURL(
+                    prefix: "Clean_\(baseStem)",
+                    fileExtension: "mp4"
+                )
+            }
             let fallbackOK = try await runExportSession(
                 composition: composition,
                 preset: AVAssetExportPresetHighestQuality,
-                outputURL: outputURL,
+                outputURL: finalOutputURL,
                 fileType: .mp4
             )
             guard fallbackOK else {
@@ -371,14 +382,14 @@ public enum MediaMetadataCleanerEngine {
         }
 
         // Verify output asset has zero residual metadata tracks and zero GPS atoms
-        let verifyAsset = AVURLAsset(url: outputURL)
+        let verifyAsset = AVURLAsset(url: finalOutputURL)
         let remainingMetaTracks = (try? await verifyAsset.loadTracks(withMediaType: .metadata)) ?? []
         let remainingCommon = (try? await verifyAsset.load(.commonMetadata)) ?? []
         let verifiedClean = remainingMetaTracks.isEmpty && remainingCommon.isEmpty
 
         return ItemScrubAudit(
             originalFilename: item.originalFilename,
-            cleanedURL: outputURL,
+            cleanedURL: finalOutputURL,
             removedCategories: categories,
             removedTagCount: removedCount,
             verifiedClean: verifiedClean

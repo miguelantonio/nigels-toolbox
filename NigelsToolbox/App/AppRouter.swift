@@ -35,10 +35,16 @@ public final class AppRouter {
     }
 
     /// Sets or replaces a specific document slot (e.g., Slot 0 = Original, Slot 1 = Revised in Contract Redliner).
-    public func setSlotInputs(_ newItems: [InputFileItem], startingAt slotIndex: Int, for toolID: String) {
-        guard !newItems.isEmpty else { return }
+    public func setSlotInputs(
+        _ newItems: [InputFileItem],
+        startingAt slotIndex: Int,
+        maxSlots: Int = 2,
+        for toolID: String
+    ) {
+        guard !newItems.isEmpty, slotIndex >= 0, slotIndex < maxSlots else { return }
         var current = queuedFilesByToolID[toolID] ?? []
-        for (offset, item) in newItems.enumerated() {
+        let allowedCount = maxSlots - slotIndex
+        for (offset, item) in newItems.prefix(allowedCount).enumerated() {
             let targetIndex = slotIndex + offset
             if targetIndex < current.count {
                 FileStagingService.removeStagedFile(current[targetIndex])
@@ -46,6 +52,17 @@ public final class AppRouter {
             } else {
                 current.append(item)
             }
+        }
+        if newItems.count > allowedCount {
+            for extra in newItems.dropFirst(allowedCount) {
+                FileStagingService.removeStagedFile(extra)
+            }
+        }
+        if current.count > maxSlots {
+            for overflow in current.dropFirst(maxSlots) {
+                FileStagingService.removeStagedFile(overflow)
+            }
+            current = Array(current.prefix(maxSlots))
         }
         queuedFilesByToolID[toolID] = current
     }

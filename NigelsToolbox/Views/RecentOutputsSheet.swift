@@ -19,7 +19,7 @@ public struct RecentOutputsSheet: View {
                     ContentUnavailableView(
                         L10n.tr("No Recent Outputs"),
                         systemImage: "tray",
-                        description: Text(L10n.tr("Files you generate with any tool appear here so you can preview or share them anytime."))
+                        description: Text(L10n.tr("Generated files appear here so you can preview or share them anytime."))
                     )
                 } else {
                     List {
@@ -100,7 +100,7 @@ public struct RecentOutputsSheet: View {
                                 .textCase(nil)
                             }
                         } footer: {
-                            Text(L10n.tr("Tap any file to preview it, or tap the share icon to send it to another app. These files are also accessible in the iOS Files app under On My iPhone > Nigel’s Toolbox."))
+                            Text(L10n.tr("Also available in the iOS Files app under On My iPhone > Nigel’s Toolbox."))
                         }
                     }
                     .listStyle(.insetGrouped)
@@ -131,35 +131,46 @@ public struct RecentOutputsSheet: View {
                 Button(L10n.tr("Cancel"), role: .cancel) {}
             }
             .sheet(item: $previewingItem) { item in
-                NavigationStack {
-                    QuickLookPreviewView(urls: [item.fileURL])
-                        .ignoresSafeArea(edges: .bottom)
-                        .navigationTitle(item.filename)
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button {
-                                    let target = item
-                                    previewingItem = nil
-                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                        sharingItem = target
-                                    }
-                                } label: {
-                                    Image(systemName: "square.and.arrow.up")
-                                }
-                            }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button(L10n.tr("Done")) {
-                                    previewingItem = nil
-                                }
-                                .fontWeight(.semibold)
-                            }
-                        }
-                }
+                SavedOutputPreviewSheet(item: item)
             }
             .sheet(item: $sharingItem) { item in
                 ActivityShareSheet(activityItems: [item.fileURL])
             }
+        }
+    }
+}
+
+/// Self-contained QuickLook modal with an integrated Share sheet (eliminates timed sheet-swap races).
+private struct SavedOutputPreviewSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: SavedOutputItem
+    @State private var showingShareSheet: Bool = false
+
+    var body: some View {
+        NavigationStack {
+            QuickLookPreviewView(urls: [item.fileURL])
+                .ignoresSafeArea(edges: .bottom)
+                .navigationTitle(item.filename)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            showingShareSheet = true
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(L10n.tr("Share"))
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(L10n.tr("Done")) {
+                            dismiss()
+                        }
+                        .fontWeight(.semibold)
+                    }
+                }
+                .sheet(isPresented: $showingShareSheet) {
+                    ActivityShareSheet(activityItems: [item.fileURL])
+                }
         }
     }
 }

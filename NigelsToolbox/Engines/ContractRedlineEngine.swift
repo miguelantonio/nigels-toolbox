@@ -172,25 +172,45 @@ public enum ContractRedlineEngine {
             }
         }
 
-        // Rich Text (.rtf), HTML-wrapped .doc, or plain text via local UIFoundation NSAttributedString
-        if ext == "rtf" || ext == "rtfd" || ext == "doc" {
-            if !isOLE2CompoundBinary(fileData),
-               let attributed = try? NSAttributedString(
-                   data: fileData,
-                   options: [:],
-                   documentAttributes: nil
-               ) {
-                let cleaned = splitIntoCleanParagraphs(attributed.string)
-                if !cleaned.isEmpty {
-                    return cleaned
+        // Rich Text (.rtf) via UIFoundation NSAttributedString (must run on MainActor on iOS for thread safety)
+        if ext == "rtf" || ext == "rtfd" {
+            if !isOLE2CompoundBinary(fileData) {
+                let rtfText: String? = await MainActor.run {
+                    (try? NSAttributedString(
+                        data: fileData,
+                        options: [.documentType: NSAttributedString.DocumentType.rtf],
+                        documentAttributes: nil
+                    ))?.string
+                }
+                if let rtfText {
+                    let cleaned = splitIntoCleanParagraphs(rtfText)
+                    if !cleaned.isEmpty {
+                        return cleaned
+                    }
                 }
             }
+        }
 
-            // Legacy binary Microsoft Word 97-2003 OLE2 .doc local text stream recovery
+        // Legacy binary Microsoft Word 97-2003 OLE2 .doc local text stream recovery (or RTF-disguised .doc)
+        if ext == "doc" {
             if isOLE2CompoundBinary(fileData) {
                 let recovered = extractLegacyBinaryDOCParagraphs(from: fileData)
                 if !recovered.isEmpty {
                     return recovered
+                }
+            } else if fileData.starts(with: Data("{\\rtf".utf8)) {
+                let rtfText: String? = await MainActor.run {
+                    (try? NSAttributedString(
+                        data: fileData,
+                        options: [.documentType: NSAttributedString.DocumentType.rtf],
+                        documentAttributes: nil
+                    ))?.string
+                }
+                if let rtfText {
+                    let cleaned = splitIntoCleanParagraphs(rtfText)
+                    if !cleaned.isEmpty {
+                        return cleaned
+                    }
                 }
             }
         }
@@ -250,7 +270,10 @@ public enum ContractRedlineEngine {
                 } else if startsNewClause || looksLikeAllCapsHeading {
                     paragraphs.append(collapseInternalSpaces(current))
                     current = line
-                } else if current.hasSuffix("-") {
+                } else if current.count >= 2,
+                          current.hasSuffix("-"),
+                          current.dropLast().last?.isLetter == true,
+                          line.first?.isLowercase == true {
                     current.removeLast()
                     current += line
                 } else {
@@ -598,6 +621,8 @@ public enum ContractRedlineEngine {
     }
 
     /// Computes Longest Common Subsequence index pairs `(lhsIndex, rhsIndex)`.
+    /// Uses a flat contiguous `[Int32]` DP table and automatically switches to an `O(N)` unique-anchor matcher
+    /// on very large documents (`midM * midN > 2_500_000`) to protect iOS memory budgets.
     private static func lcsAnchors<T: Hashable>(lhs: [T], rhs: [T]) -> [(Int, Int)] {
         let m = lhs.count
         let n = rhs.count
@@ -622,29 +647,51 @@ public enum ContractRedlineEngine {
         let midN = n - prefixLen - suffixLen
 
         if midM > 0 && midN > 0 {
-            var dp = Array(repeating: Array(repeating: Int32(0), count: midN + 1), count: midM + 1)
-            for i in stride(from: midM - 1, through: 0, by: -1) {
-                let lhsVal = lhs[prefixLen + i]
-                for j in stride(from: midN - 1, through: 0, by: -1) {
-                    if lhsVal == rhs[prefixLen + j] {
-                        dp[i][j] = dp[i + 1][j + 1] + 1
-                    } else {
-                        dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+            if midM * midN <= 2_500_000 {
+                let strideN = midN + 1
+                var dp = [Int32](repeating: 0, count: (midM + 1) * strideN)
+                for i in stride(from: midM - 1, through: 0, by: -1) {
+                    let lhsVal = lhs[prefixLen + i]
+                    let rowOffset = i * strideN
+                    let nextRowOffset = (i + 1) * strideN
+                    for j in stride(from: midN - 1, through: 0, by: -1) {
+                        if lhsVal == rhs[prefixLen + j] {
+                            dp[rowOffset + j] = dp[nextRowOffset + j + 1] + 1
+                        } else {
+                            let down = dp[nextRowOffset + j]
+                            let right = dp[rowOffset + j + 1]
+                            dp[rowOffset + j] = down >= right ? down : right
+                        }
                     }
                 }
-            }
 
-            var i = 0
-            var j = 0
-            while i < midM && j < midN {
-                if lhs[prefixLen + i] == rhs[prefixLen + j] {
-                    result.append((prefixLen + i, prefixLen + j))
-                    i += 1
-                    j += 1
-                } else if dp[i + 1][j] >= dp[i][j + 1] {
-                    i += 1
-                } else {
-                    j += 1
+                var i = 0
+                var j = 0
+                while i < midM && j < midN {
+                    if lhs[prefixLen + i] == rhs[prefixLen + j] {
+                        result.append((prefixLen + i, prefixLen + j))
+                        i += 1
+                        j += 1
+                    } else if dp[(i + 1) * strideN + j] >= dp[i * strideN + j + 1] {
+                        i += 1
+                    } else {
+                        j += 1
+                    }
+                }
+            } else {
+                // O(N) monotonic greedy hash matching for gigantic multi-hundred-page contracts
+                var rhsPositions: [T: [Int]] = [:]
+                for j in 0..<midN {
+                    rhsPositions[rhs[prefixLen + j], default: []].append(j)
+                }
+                var minRhs = 0
+                for i in 0..<midM {
+                    let val = lhs[prefixLen + i]
+                    if let candidates = rhsPositions[val],
+                       let matchedJ = candidates.first(where: { $0 >= minRhs }) {
+                        result.append((prefixLen + i, prefixLen + matchedJ))
+                        minRhs = matchedJ + 1
+                    }
                 }
             }
         }

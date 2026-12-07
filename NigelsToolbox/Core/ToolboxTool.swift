@@ -52,8 +52,8 @@ public enum ToolTint: String, Codable, Sendable {
 
 /// Output layout mode when converting images into a unified text PDF.
 public enum PDFGenerationStyle: String, CaseIterable, Identifiable, Sendable {
-    case searchableImageScan = "Searchable Scan PDF (Image + OCR Layer)"
-    case cleanReflowedText = "Clean Typography Text PDF"
+    case searchableImageScan = "Searchable Scan (Image + Text)"
+    case cleanReflowedText = "Clean Text Only"
 
     public var id: String { rawValue }
 
@@ -71,7 +71,7 @@ public enum PDFGenerationStyle: String, CaseIterable, Identifiable, Sendable {
 
 /// Image compression level when embedding pages inside a PDF.
 public enum PDFImageCompressionQuality: String, CaseIterable, Identifiable, Sendable {
-    case archival = "Archival (92%)"
+    case archival = "High (92%)"
     case balanced = "Balanced (82%)"
     case compact = "Compact (65%)"
 
@@ -92,9 +92,9 @@ public enum PDFImageCompressionQuality: String, CaseIterable, Identifiable, Send
 
 /// Strategy when extracting unified text from PDF documents.
 public enum PDFTextExtractionMode: String, CaseIterable, Identifiable, Sendable {
-    case smartHybrid = "Smart Hybrid (Digital + Auto-OCR)"
-    case forceFullOCR = "Force Neural Engine OCR (All Pages)"
-    case digitalTextOnly = "Embedded Digital Text Only"
+    case smartHybrid = "Automatic (Text + OCR)"
+    case forceFullOCR = "Force OCR (All Pages)"
+    case digitalTextOnly = "Embedded Text Only"
 
     public var id: String { rawValue }
 
@@ -105,8 +105,8 @@ public enum PDFTextExtractionMode: String, CaseIterable, Identifiable, Sendable 
 
 /// Vision text recognition accuracy level.
 public enum OCRRecognitionSpeed: String, CaseIterable, Identifiable, Sendable {
-    case accurate = "Accurate (Neural Engine)"
-    case fast = "Fast (Real-Time)"
+    case accurate = "Accurate"
+    case fast = "Fast"
 
     public var id: String { rawValue }
 
@@ -117,8 +117,8 @@ public enum OCRRecognitionSpeed: String, CaseIterable, Identifiable, Sendable {
 
 /// OOXML formatting mode for generated Contract Redline `.docx` documents.
 public enum RedlineMarkupStyle: String, CaseIterable, Identifiable, Sendable {
-    case legalBlackline = "Legal Blackline (Universal Strike + Underline)"
-    case wordTrackChanges = "Word Track Changes (Native Accept/Reject)"
+    case legalBlackline = "Visual Redline (Strike + Underline)"
+    case wordTrackChanges = "Word Track Changes"
 
     public var id: String { rawValue }
 
@@ -136,8 +136,8 @@ public enum RedlineMarkupStyle: String, CaseIterable, Identifiable, Sendable {
 
 /// Packaging preference when scrubbing metadata from multiple photos and videos.
 public enum MetadataCleanOutputMode: String, CaseIterable, Identifiable, Sendable {
-    case individualMediaFiles = "Cleaned Media Files (Direct Share / Photos)"
-    case unifiedZipArchive = "Single Unified .ZIP Archive"
+    case individualMediaFiles = "Individual Files"
+    case unifiedZipArchive = "Single .ZIP Archive"
 
     public var id: String { rawValue }
 

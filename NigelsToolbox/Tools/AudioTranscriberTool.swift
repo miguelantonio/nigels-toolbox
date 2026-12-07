@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 public struct AudioTranscriberTool: ToolboxTool {
     public let id = "audio-transcriber"
     public var title: String { L10n.tr("Audio Transcriber") }
-    public var subtitle: String { L10n.tr("Convert audio & video files of almost any extension into a unified .txt") }
+    public var subtitle: String { L10n.tr("Transcribe audio or video into one text file with auto language detection") }
     public let systemImage = "waveform.and.mic"
     public let tint: ToolTint = .indigo
     public let category: ToolCategory = .audioAndSpeech
@@ -23,7 +23,7 @@ public struct AudioTranscriberTool: ToolboxTool {
         .includeTimestamps,
         .includeSectionHeaders
     ]
-    public var outputBadge: String { L10n.tr("Unified .TXT") }
+    public let outputBadge = ".TXT"
     public let outputUTType: UTType = .utf8PlainText
     public var hardwareSummary: String { L10n.tr("Offline ANE Speech + Auto-Language ID") }
 

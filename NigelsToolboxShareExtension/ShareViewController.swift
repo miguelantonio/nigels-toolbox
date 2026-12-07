@@ -75,37 +75,37 @@ private struct ShareExtensionRootView: View {
         ShareDestinationOption(
             id: "audio-transcriber",
             titleKey: "Audio Transcriber",
-            subtitleKey: "Convert audio & video files of almost any extension into a unified .txt",
+            subtitleKey: "Transcribe audio or video into one text file with auto language detection",
             systemImage: "waveform.and.mic"
         ),
         ShareDestinationOption(
             id: "images-ocr-txt",
             titleKey: "Images OCR to TXT",
-            subtitleKey: "Recognize text across multiple images into a single unified .txt",
+            subtitleKey: "Extract text from photos or scans into one text file",
             systemImage: "text.viewfinder"
         ),
         ShareDestinationOption(
             id: "images-to-text-pdf",
             titleKey: "Images to Text PDF",
-            subtitleKey: "Merge multiple images into a unified searchable or reflowed text PDF",
+            subtitleKey: "Combine photos or scans into one searchable PDF",
             systemImage: "doc.viewfinder.fill"
         ),
         ShareDestinationOption(
             id: "pdfs-text-ocr-txt",
             titleKey: "PDFs Text & OCR",
-            subtitleKey: "Extract digital text and Vision OCR from multiple PDFs into one unified .txt",
+            subtitleKey: "Extract text from digital or scanned PDFs into one file",
             systemImage: "doc.text.magnifyingglass"
         ),
         ShareDestinationOption(
             id: "pdf-contract-redliner",
             titleKey: "Contract Redliner",
-            subtitleKey: "Diff two PDFs or Docs locally and generate a redlined .docx",
+            subtitleKey: "Compare two PDFs or Word docs and create a redlined .docx",
             systemImage: "doc.on.doc.fill"
         ),
         ShareDestinationOption(
             id: "media-metadata-cleaner",
             titleKey: "Photo & Video Metadata Cleaner",
-            subtitleKey: "Strip GPS, EXIF, MakerApple & video telemetry tracks locally",
+            subtitleKey: "Remove GPS location, camera EXIF, and video telemetry",
             systemImage: "eye.slash.circle.fill"
         )
     ]
@@ -230,7 +230,18 @@ private struct ShareExtensionRootView: View {
         index: Int,
         inboxDir: URL
     ) async -> SharedInboxManifest.StagedEntry? {
-        let candidateTypes: [UTType] = [.pdf, .audio, .movie, .image, .fileURL, .data, .item]
+        let candidateTypes: [UTType] = [
+            .pdf,
+            InputMediaKind.docxUTType,
+            .rtf,
+            .plainText,
+            .audio,
+            .movie,
+            .image,
+            .fileURL,
+            .data,
+            .item
+        ]
         guard let matchedType = candidateTypes.first(where: {
             provider.hasItemConformingToTypeIdentifier($0.identifier)
         }) else {

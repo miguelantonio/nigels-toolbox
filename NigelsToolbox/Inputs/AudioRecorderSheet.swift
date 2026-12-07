@@ -224,13 +224,18 @@ public struct AudioRecorderSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .onDisappear {
+            if controller.state == .recording || controller.state == .paused {
+                controller.cancelActiveTake()
+            }
+        }
     }
 
     private var recorderMainPanel: some View {
         VStack(spacing: 18) {
             Picker(L10n.tr("Encoding"), selection: $controller.useLosslessWAV) {
-                Text(L10n.tr("Hardware AAC (.m4a)")).tag(false)
-                Text(L10n.tr("Lossless PCM (.wav)")).tag(true)
+                Text(L10n.tr("Compact (.m4a)")).tag(false)
+                Text(L10n.tr("Lossless (.wav)")).tag(true)
             }
             .pickerStyle(.segmented)
             .disabled(controller.state != .idle)

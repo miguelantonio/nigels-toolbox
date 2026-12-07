@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 public struct PDFContractRedlinerTool: ToolboxTool {
     public let id = "pdf-contract-redliner"
     public var title: String { L10n.tr("Contract Redliner") }
-    public var subtitle: String { L10n.tr("Diff two PDFs or Docs locally and generate a redlined .docx") }
+    public var subtitle: String { L10n.tr("Compare two PDFs or Word docs and create a redlined .docx") }
     public let systemImage = "doc.on.doc.fill"
     public let tint: ToolTint = .crimson
     public let category: ToolCategory = .contractsAndLegal
@@ -23,7 +23,7 @@ public struct PDFContractRedlinerTool: ToolboxTool {
         .pdfExtractionMode,
         .includeSectionHeaders
     ]
-    public var outputBadge: String { L10n.tr("Redlined .DOCX") }
+    public let outputBadge = ".DOCX"
     public var outputUTType: UTType { InputMediaKind.docxUTType }
     public var hardwareSummary: String { L10n.tr("Local Clause Diff + OOXML + ANE OCR") }
     public let minimumRequiredInputs: Int = 2

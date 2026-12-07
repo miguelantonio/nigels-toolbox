@@ -47,7 +47,9 @@ public enum MinimalZIPArchive {
         }
 
         var cursor = centralDirOffset
-        let normalizedTarget = targetPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let normalizedTarget = targetPath
+            .replacingOccurrences(of: "\\", with: "/")
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
         for _ in 0..<totalEntries {
             guard cursor + 46 <= archiveData.count,
@@ -68,11 +70,12 @@ public enum MinimalZIPArchive {
             guard nameEnd <= archiveData.count else { break }
 
             let entryName = String(decoding: archiveData[nameStart..<nameEnd], as: UTF8.self)
+                .replacingOccurrences(of: "\\", with: "/")
                 .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
 
             cursor = nameEnd + extraLength + commentLength
 
-            guard entryName == normalizedTarget else { continue }
+            guard entryName.caseInsensitiveCompare(normalizedTarget) == .orderedSame else { continue }
 
             // Jump to Local File Header (0x04034b50) to find exact payload start
             guard localHeaderOffset + 30 <= archiveData.count,
@@ -118,8 +121,7 @@ public enum MinimalZIPArchive {
         var centralRecords: [CentralRecord] = []
         centralRecords.reserveCapacity(entries.count)
 
-        let dosTime: UInt16 = 0x8000 // 16:00:00
-        let dosDate: UInt16 = 0x5D85 // 2026-12-05
+        let (dosTime, dosDate) = currentDOSTimestamp()
 
         for entry in entries {
             let cleanPath = entry.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -321,5 +323,19 @@ public enum MinimalZIPArchive {
     private static func appendUInt32LE(_ data: inout Data, _ value: UInt32) {
         var le = value.littleEndian
         withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+    }
+
+    private static func currentDOSTimestamp() -> (time: UInt16, date: UInt16) {
+        let cal = Calendar(identifier: .gregorian)
+        let comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .second], from: Date())
+        let year = max(0, min(127, (comps.year ?? 2026) - 1980))
+        let month = max(1, min(12, comps.month ?? 1))
+        let day = max(1, min(31, comps.day ?? 1))
+        let hour = max(0, min(23, comps.hour ?? 0))
+        let minute = max(0, min(59, comps.minute ?? 0))
+        let second = max(0, min(59, comps.second ?? 0)) / 2
+        let dosTime = UInt16((hour << 11) | (minute << 5) | second)
+        let dosDate = UInt16((year << 9) | (month << 5) | day)
+        return (dosTime, dosDate)
     }
 }

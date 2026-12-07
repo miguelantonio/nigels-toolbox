@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tactile, clean Apple-HIG card displaying a searchable tool in Nigel's Toolbox.
+/// Clean, scannable Apple-HIG card displaying a searchable tool in Nigel's Toolbox without technical jargon.
 public struct ToolCardView: View {
     public let tool: any ToolboxTool
     public let queuedCount: Int
@@ -11,39 +11,41 @@ public struct ToolCardView: View {
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .center, spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(tool.tint.color.opacity(0.14))
-                    .frame(width: 52, height: 52)
+                    .frame(width: 50, height: 50)
                 Image(systemName: tool.systemImage)
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 21, weight: .semibold))
                     .foregroundStyle(tool.tint.color)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(tool.title)
                         .font(.headline)
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
 
-                    Spacer()
+                    Spacer(minLength: 4)
 
                     if queuedCount > 0 {
-                        Text(L10n.format("%lld queued", queuedCount))
-                            .font(.caption2.weight(.semibold))
+                        Text("\(queuedCount)")
+                            .font(.caption2.monospacedDigit().weight(.bold))
                             .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
-                            .background(tool.tint.color.opacity(0.18), in: Capsule())
-                            .foregroundStyle(tool.tint.color)
+                            .padding(.vertical, 2)
+                            .background(tool.tint.color, in: Capsule())
+                            .foregroundStyle(.white)
                     }
 
                     Text(tool.outputBadge)
                         .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
                         .background(Color(.tertiarySystemFill), in: Capsule())
                         .foregroundStyle(.secondary)
+                        .fixedSize()
                 }
 
                 Text(tool.subtitle)
@@ -51,24 +53,14 @@ public struct ToolCardView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-
-                HStack(spacing: 6) {
-                    Image(systemName: "cpu")
-                        .font(.caption2)
-                        .foregroundStyle(tool.tint.color)
-                    Text(tool.hardwareSummary)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.top, 2)
             }
 
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.tertiary)
-                .padding(.top, 18)
         }
-        .padding(14)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
