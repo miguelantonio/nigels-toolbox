@@ -40,13 +40,13 @@ struct NigelsToolboxApp: App {
                     )
                 }
                 .alert(
-                    "Notice",
+                    L10n.tr("Notice"),
                     isPresented: Binding(
                         get: { router.alertMessage != nil },
                         set: { if !$0 { router.alertMessage = nil } }
                     )
                 ) {
-                    Button("OK", role: .cancel) { router.alertMessage = nil }
+                    Button(L10n.tr("OK"), role: .cancel) { router.alertMessage = nil }
                 } message: {
                     Text(router.alertMessage ?? "")
                 }

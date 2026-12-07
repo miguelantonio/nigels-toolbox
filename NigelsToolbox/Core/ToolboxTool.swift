@@ -13,6 +13,10 @@ public enum ToolCategory: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    public var localizedName: String {
+        L10n.tr(rawValue)
+    }
+
     public var systemImage: String {
         switch self {
         case .audioAndSpeech:     return "waveform.badge.mic"
@@ -53,10 +57,14 @@ public enum PDFGenerationStyle: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
+
     public var shortLabel: String {
         switch self {
-        case .searchableImageScan: return "Searchable Scan"
-        case .cleanReflowedText:   return "Clean Text"
+        case .searchableImageScan: return L10n.tr("Searchable Scan")
+        case .cleanReflowedText:   return L10n.tr("Clean Text")
         }
     }
 }
@@ -68,6 +76,10 @@ public enum PDFImageCompressionQuality: String, CaseIterable, Identifiable, Send
     case compact = "Compact (65%)"
 
     public var id: String { rawValue }
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 
     public var jpegQuality: CGFloat {
         switch self {
@@ -85,6 +97,10 @@ public enum PDFTextExtractionMode: String, CaseIterable, Identifiable, Sendable 
     case digitalTextOnly = "Embedded Digital Text Only"
 
     public var id: String { rawValue }
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 /// Vision text recognition accuracy level.
@@ -93,6 +109,10 @@ public enum OCRRecognitionSpeed: String, CaseIterable, Identifiable, Sendable {
     case fast = "Fast (Real-Time)"
 
     public var id: String { rawValue }
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 /// OOXML formatting mode for generated Contract Redline `.docx` documents.
@@ -102,10 +122,14 @@ public enum RedlineMarkupStyle: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
+
     public var shortLabel: String {
         switch self {
-        case .legalBlackline:   return "Blackline"
-        case .wordTrackChanges: return "Track Changes"
+        case .legalBlackline:   return L10n.tr("Blackline")
+        case .wordTrackChanges: return L10n.tr("Track Changes")
         }
     }
 }
@@ -116,6 +140,10 @@ public enum MetadataCleanOutputMode: String, CaseIterable, Identifiable, Sendabl
     case unifiedZipArchive = "Single Unified .ZIP Archive"
 
     public var id: String { rawValue }
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 /// Declarative controls a `ToolboxTool` can expose in the workspace options section.
@@ -295,21 +323,21 @@ public enum ToolboxExecutionError: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .noInputFiles:
-            return "Add at least one input file before running this tool."
+            return L10n.tr("Add at least one input file before running this tool.")
         case .insufficientInputFiles(let minimum, let context):
-            return "Select at least \(minimum) files (\(context))."
+            return L10n.format("Select at least %lld files (%@).", minimum, context)
         case .speechAuthorizationDenied:
-            return "Speech Recognition permission is disabled. Enable it in Settings > Privacy & Security > Speech Recognition."
+            return L10n.tr("Speech Recognition permission is disabled. Enable it in Settings > Privacy & Security > Speech Recognition.")
         case .speechRecognizerUnavailable(let detail):
             return detail
         case .unreadableMediaFile(let filename):
-            return "Could not decode local file \"\(filename)\"."
+            return L10n.format("Could not decode local file \"%@\".", filename)
         case .emptyExtractionResult(let detail):
             return detail
         case .outputWriteFailed(let detail):
-            return "Failed to write local output file: \(detail)"
+            return L10n.format("Failed to write local output file: %@", detail)
         case .cancelled:
-            return "Processing was cancelled."
+            return L10n.tr("Processing was cancelled.")
         }
     }
 }
@@ -386,7 +414,7 @@ public extension ToolboxTool {
             .map(String.init)
 
         let haystack = (
-            [title, subtitle, category.rawValue, outputBadge, hardwareSummary] + searchKeywords
+            [title, subtitle, category.rawValue, category.localizedName, outputBadge, hardwareSummary] + searchKeywords
         )
         .joined(separator: " ")
         .lowercased()

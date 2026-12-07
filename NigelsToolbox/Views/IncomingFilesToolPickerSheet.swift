@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Modal picker shown when external apps send files that match multiple tools
-/// (for instance, sharing photos can route to either "Images OCR to TXT" or "Images to Text PDF").
+/// (for instance, sharing photos can route to either "Images OCR to TXT", "Images to Text PDF", or "Photo & Video Metadata Cleaner").
 public struct IncomingFilesToolPickerSheet: View {
     public let batch: PendingIncomingBatch
     public let onSelectTool: (any ToolboxTool) -> Void
@@ -53,14 +53,14 @@ public struct IncomingFilesToolPickerSheet: View {
                         }
                     }
                 } header: {
-                    Text("Choose Tool for \(batch.items.count) Incoming File\(batch.items.count == 1 ? "" : "s")")
+                    Text(L10n.format("Choose Tool (%lld)", batch.items.count))
                 }
             }
-            .navigationTitle("Open in Nigel’s Toolbox")
+            .navigationTitle(L10n.tr("Open in Nigel’s Toolbox"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
+                    Button(L10n.tr("Cancel"), action: onCancel)
                 }
             }
         }

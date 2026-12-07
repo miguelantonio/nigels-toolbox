@@ -1,0 +1,7 @@
+/* Nigel’s Toolbox — InfoPlist.strings */
+CFBundleDisplayName = "Nigel’s Toolbox";
+NSCameraUsageDescription = "يستخدم Nigel’s Toolbox الكاميرا محلياً لمسح الصفحات الورقية واستخراج النصوص أو إنشاء ملفات PDF قابلة للبحث على جهازك.";
+NSMicrophoneUsageDescription = "يستخدم Nigel’s Toolbox الميكروفون محلياً لتتمكن من تسجيل المقاطع الصوتية وتحويلها إلى نص على جهازك دون اتصال.";
+NSPhotoLibraryAddUsageDescription = "يقوم Nigel’s Toolbox بحفظ الصورومقاطع الفيديو المنظفة من البيانات الوصفية في مكتبة الصور بناءً على طلبك.";
+NSPhotoLibraryUsageDescription = "يستورد Nigel’s Toolbox الصور والفيديوهات المختارة لمعالجتها محلياً بالكامل (OCR أو PDF أو تحويل الصوت أو إزالة البيانات الوصفية).";
+NSSpeechRecognitionUsageDescription = "يستخدم Nigel’s Toolbox ميزة التعرف على الكلام من Apple محلياً على الجهاز فقط لتحويل ملفاتك إلى نص دون أي اتصال بالإنترنت.";

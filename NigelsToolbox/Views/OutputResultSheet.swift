@@ -50,7 +50,7 @@ public struct OutputResultSheet: View {
             .components(separatedBy: .newlines)
             .filter { $0.localizedCaseInsensitiveContains(trimmed) }
         return matchingLines.isEmpty
-            ? "No lines matching \"\(trimmed)\"."
+            ? L10n.format("No lines matching \"%@\".", trimmed)
             : matchingLines.joined(separator: "\n\n")
     }
 
@@ -60,7 +60,7 @@ public struct OutputResultSheet: View {
                 metricsHeaderBar
 
                 if isPDF || isRedlineDOCX || isCleanedMediaBatch {
-                    Picker("View Mode", selection: $inspectorTab) {
+                    Picker(L10n.tr("View Mode"), selection: $inspectorTab) {
                         Text(primaryTabTitle).tag(InspectorTab.primaryView)
                         Text(secondaryTabTitle).tag(InspectorTab.secondaryView)
                     }
@@ -85,7 +85,7 @@ public struct OutputResultSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(L10n.tr("Done")) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -102,17 +102,17 @@ public struct OutputResultSheet: View {
     }
 
     private var primaryTabTitle: String {
-        if isRedlineDOCX { return "Visual Redline" }
-        if isPDF { return "PDF Preview" }
-        if isCleanedMediaBatch { return "Audit Report" }
-        return "Preview"
+        if isRedlineDOCX { return L10n.tr("Visual Redline") }
+        if isPDF { return L10n.tr("PDF Preview") }
+        if isCleanedMediaBatch { return L10n.tr("Audit Report") }
+        return L10n.tr("Preview")
     }
 
     private var secondaryTabTitle: String {
-        if isRedlineDOCX { return ".DOCX QuickLook" }
-        if isPDF { return "OCR Text" }
-        if isCleanedMediaBatch { return "Media QuickLook" }
-        return "Raw Text"
+        if isRedlineDOCX { return L10n.tr(".DOCX QuickLook") }
+        if isPDF { return L10n.tr("OCR Text") }
+        if isCleanedMediaBatch { return L10n.tr("Media QuickLook") }
+        return L10n.tr("Raw Text")
     }
 
     @ViewBuilder
@@ -148,19 +148,19 @@ public struct OutputResultSheet: View {
         return VStack(spacing: 0) {
             HStack {
                 HStack(spacing: 10) {
-                    Text("Inserted")
+                    Text(L10n.tr("Inserted"))
                         .font(.caption2.weight(.bold))
                         .underline()
                         .foregroundStyle(.blue)
-                    Text("Deleted")
+                    Text(L10n.tr("Deleted"))
                         .font(.caption2.weight(.semibold))
                         .strikethrough()
                         .foregroundStyle(.red)
                 }
                 Spacer()
-                Toggle("Changed Clauses Only", isOn: $showOnlyChangedClauses)
+                Toggle(L10n.tr("Changed Clauses Only"), isOn: $showOnlyChangedClauses)
                     .labelsHidden()
-                Text("Changed Only")
+                Text(L10n.tr("Changed Only"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -171,7 +171,7 @@ public struct OutputResultSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     if visible.isEmpty {
-                        Text("No differences found between Baseline and Revised documents.")
+                        Text(L10n.tr("No differences found between Baseline and Revised documents."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.top, 24)
@@ -221,9 +221,9 @@ public struct OutputResultSheet: View {
     private var metricsHeaderBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                metricPill(label: "Size", value: artifact.formattedFileSize)
+                metricPill(label: L10n.tr("Size"), value: artifact.formattedFileSize)
                 ForEach(artifact.metrics) { metric in
-                    metricPill(label: metric.label, value: metric.value)
+                    metricPill(label: L10n.tr(metric.label), value: metric.value)
                 }
             }
             .padding(.horizontal, 16)
@@ -234,7 +234,7 @@ public struct OutputResultSheet: View {
 
     private func metricPill(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label.uppercased())
+            Text(label.localizedUppercase)
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.secondary)
             Text(value)
@@ -251,7 +251,7 @@ public struct OutputResultSheet: View {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
-                TextField("Filter lines…", text: $searchText)
+                TextField(L10n.tr("Filter lines…"), text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.subheadline)
                 if !searchText.isEmpty {
@@ -269,7 +269,7 @@ public struct OutputResultSheet: View {
             .padding(.vertical, 8)
 
             ScrollView {
-                Text(filteredPlainText.isEmpty ? "[Empty text output]" : filteredPlainText)
+                Text(filteredPlainText.isEmpty ? L10n.tr("[Empty text output]") : filteredPlainText)
                     .font(.system(.footnote, design: .monospaced))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -284,7 +284,7 @@ public struct OutputResultSheet: View {
                 Button {
                     Task { await saveCleanedMediaToPhotosLibrary() }
                 } label: {
-                    Label("Save to Photos", systemImage: "photo.badge.arrow.down")
+                    Label(L10n.tr("Save to Photos"), systemImage: "photo.badge.arrow.down")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                 }
@@ -298,9 +298,12 @@ public struct OutputResultSheet: View {
                         copiedConfirmation = false
                     }
                 } label: {
-                    Label(copiedConfirmation ? "Copied" : "Copy Text", systemImage: copiedConfirmation ? "checkmark" : "doc.on.doc")
-                        .font(.subheadline.weight(.medium))
-                        .frame(maxWidth: .infinity)
+                    Label(
+                        copiedConfirmation ? L10n.tr("Copied") : L10n.tr("Copy Text"),
+                        systemImage: copiedConfirmation ? "checkmark" : "doc.on.doc"
+                    )
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
             }
@@ -309,7 +312,7 @@ public struct OutputResultSheet: View {
                 Button {
                     showingFileExporter = true
                 } label: {
-                    Label("Save to Files", systemImage: "folder.badge.plus")
+                    Label(L10n.tr("Save to Files"), systemImage: "folder.badge.plus")
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                 }
@@ -319,7 +322,7 @@ public struct OutputResultSheet: View {
             Button {
                 showingShareSheet = true
             } label: {
-                Label("Send to App", systemImage: "square.and.arrow.up")
+                Label(L10n.tr("Share"), systemImage: "square.and.arrow.up")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
             }
@@ -335,7 +338,7 @@ public struct OutputResultSheet: View {
     private func saveCleanedMediaToPhotosLibrary() async {
         let status = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard status == .authorized || status == .limited else {
-            savedToPhotosMessage = "Enable Photos Add-Only access in Settings to save directly to Camera Roll."
+            savedToPhotosMessage = L10n.tr("Enable Photos Add-Only access in Settings to save directly to Camera Roll.")
             return
         }
 
@@ -351,9 +354,9 @@ public struct OutputResultSheet: View {
                     }
                 }
             }
-            savedToPhotosMessage = "Saved \(urls.count) sanitized file(s) to Photos."
+            savedToPhotosMessage = L10n.format("Saved %lld sanitized file(s) to Photos.", urls.count)
         } catch {
-            savedToPhotosMessage = "Could not save to Photos: \(error.localizedDescription)"
+            savedToPhotosMessage = L10n.format("Could not save to Photos: %@", error.localizedDescription)
         }
     }
 }

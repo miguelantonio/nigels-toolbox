@@ -5,14 +5,14 @@ import UniformTypeIdentifiers
 /// into a single unified UTF-8 `.txt` document.
 public struct PDFTextAndOCRTool: ToolboxTool {
     public let id = "pdfs-text-ocr-txt"
-    public let title = "PDFs Text & OCR"
-    public let subtitle = "Extract digital text and Vision OCR from multiple PDFs into one unified .txt"
+    public var title: String { L10n.tr("PDFs Text & OCR") }
+    public var subtitle: String { L10n.tr("Extract digital text and Vision OCR from multiple PDFs into one unified .txt") }
     public let systemImage = "doc.text.magnifyingglass"
     public let tint: ToolTint = .blue
     public let category: ToolCategory = .pdfAndDocuments
     public let searchKeywords: [String] = [
         "pdf", "pdfs", "ocr", "text", "txt", "extract", "scanned", "document",
-        "book", "paper", "contract", "combine", "unified"
+        "book", "paper", "contract", "combine", "unified", "extraer", "texto"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.pdf]
     public let configurableFields: [ToolOptionField] = [
@@ -21,9 +21,9 @@ public struct PDFTextAndOCRTool: ToolboxTool {
         .usesLanguageCorrection,
         .includeSectionHeaders
     ]
-    public let outputBadge = "Unified .TXT"
+    public var outputBadge: String { L10n.tr("Unified .TXT") }
     public let outputUTType: UTType = .utf8PlainText
-    public let hardwareSummary = "PDFKit Vector + Vision ANE Hybrid"
+    public var hardwareSummary: String { L10n.tr("PDFKit Vector + Vision ANE Hybrid") }
 
     public init() {}
 

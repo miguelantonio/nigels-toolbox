@@ -1,0 +1,7 @@
+/* Nigel’s Toolbox — InfoPlist.strings */
+CFBundleDisplayName = "Nigel’s Toolbox";
+NSCameraUsageDescription = "Nigel’s Toolboxは紙の書類をスキャンし、端末内でOCR文字抽出や検索可能PDFを作成するためにのみカメラを使用します。";
+NSMicrophoneUsageDescription = "Nigel’s Toolboxは端末内の音声文字起こしツールへ直接録音するためにのみマイクを使用します。";
+NSPhotoLibraryAddUsageDescription = "メタデータを消去した写真や動画をご希望に応じて写真ライブラリへ保存するために使用します。";
+NSPhotoLibraryUsageDescription = "選択した写真や動画を100%端末内でOCR、検索可能PDF作成、文字起こし、メタデータ消去するために読み込みます。";
+NSSpeechRecognitionUsageDescription = "Nigel’s Toolboxは通信を一切行わず、Appleの端末内オフライン音声認識のみを使用して音声・動画を文字起こしします。";

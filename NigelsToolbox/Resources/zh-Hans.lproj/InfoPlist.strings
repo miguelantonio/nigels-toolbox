@@ -1,0 +1,7 @@
+/* Nigel’s Toolbox — InfoPlist.strings */
+CFBundleDisplayName = "Nigel’s Toolbox";
+NSCameraUsageDescription = "Nigel’s Toolbox 仅在本地使用相机扫描纸质文档，以便在设备端提取 OCR 文字或生成可搜索 PDF。";
+NSMicrophoneUsageDescription = "Nigel’s Toolbox 仅在本地使用麦克风，方便您直接录制语音并在设备端离线转录为文字。";
+NSPhotoLibraryAddUsageDescription = "当您点击保存到相册时，Nigel’s Toolbox 会将已清除元数据的照片和视频存回您的系统相册。";
+NSPhotoLibraryUsageDescription = "Nigel’s Toolbox 导入您选择的照片和视频，以 100% 在设备本地执行 OCR、生成可搜索 PDF、音频转录或清除元数据。";
+NSSpeechRecognitionUsageDescription = "Nigel’s Toolbox 严格使用 Apple 设备端离线语音识别在本地转录您的音视频文件，绝不进行任何网络传输。";

@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Native iOS Share Extension enabling multi-file handoff from Photos, Voice Memos, Files,
-/// Safari, Mail, WhatsApp, and Google Drive straight into Nigel's Toolbox.
+/// Safari, Mail, and messaging apps straight into Nigel's Toolbox.
 @objc(ShareViewController)
 public final class ShareViewController: UIViewController {
 
@@ -54,9 +54,12 @@ public final class ShareViewController: UIViewController {
 
 private struct ShareDestinationOption: Identifiable {
     let id: String
-    let title: String
-    let subtitle: String
+    let titleKey: String
+    let subtitleKey: String
     let systemImage: String
+
+    var title: String { L10n.tr(titleKey) }
+    var subtitle: String { L10n.tr(subtitleKey) }
 }
 
 private struct ShareExtensionRootView: View {
@@ -71,38 +74,38 @@ private struct ShareExtensionRootView: View {
     private let destinations: [ShareDestinationOption] = [
         ShareDestinationOption(
             id: "audio-transcriber",
-            title: "Audio Transcriber",
-            subtitle: "Unified .TXT from audio or video",
+            titleKey: "Audio Transcriber",
+            subtitleKey: "Convert audio & video files of almost any extension into a unified .txt",
             systemImage: "waveform.and.mic"
         ),
         ShareDestinationOption(
             id: "images-ocr-txt",
-            title: "Images OCR to TXT",
-            subtitle: "Unified .TXT from images",
+            titleKey: "Images OCR to TXT",
+            subtitleKey: "Recognize text across multiple images into a single unified .txt",
             systemImage: "text.viewfinder"
         ),
         ShareDestinationOption(
             id: "images-to-text-pdf",
-            title: "Images to Text PDF",
-            subtitle: "Unified Searchable / Text .PDF",
+            titleKey: "Images to Text PDF",
+            subtitleKey: "Merge multiple images into a unified searchable or reflowed text PDF",
             systemImage: "doc.viewfinder.fill"
         ),
         ShareDestinationOption(
             id: "pdfs-text-ocr-txt",
-            title: "PDFs Text & OCR",
-            subtitle: "Unified .TXT from PDFs",
+            titleKey: "PDFs Text & OCR",
+            subtitleKey: "Extract digital text and Vision OCR from multiple PDFs into one unified .txt",
             systemImage: "doc.text.magnifyingglass"
         ),
         ShareDestinationOption(
             id: "pdf-contract-redliner",
-            title: "Contract Redliner",
-            subtitle: "Redlined .DOCX from two PDFs or Docs",
+            titleKey: "Contract Redliner",
+            subtitleKey: "Diff two PDFs or Docs locally and generate a redlined .docx",
             systemImage: "doc.on.doc.fill"
         ),
         ShareDestinationOption(
             id: "media-metadata-cleaner",
-            title: "Photo & Video Metadata Cleaner",
-            subtitle: "Scrub GPS, EXIF & QuickTime telemetry locally",
+            titleKey: "Photo & Video Metadata Cleaner",
+            subtitleKey: "Strip GPS, EXIF, MakerApple & video telemetry tracks locally",
             systemImage: "eye.slash.circle.fill"
         )
     ]
@@ -113,19 +116,19 @@ private struct ShareExtensionRootView: View {
                 if isStaging {
                     VStack(spacing: 14) {
                         ProgressView()
-                        Text("Staging shared files locally for Nigel’s Toolbox…")
+                        Text(L10n.tr("Preparing shared files locally…"))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 } else if let errorMessage {
                     ContentUnavailableView(
-                        "Unable to Import",
+                        L10n.tr("Unable to Import"),
                         systemImage: "exclamationmark.triangle",
                         description: Text(errorMessage)
                     )
                 } else {
                     List {
-                        Section("Send \(stagedEntries.count) Shared File\(stagedEntries.count == 1 ? "" : "s") To") {
+                        Section(L10n.format("Choose Tool (%lld)", stagedEntries.count)) {
                             ForEach(compatibleDestinations) { option in
                                 Button {
                                     commitAndLaunch(preferredToolID: option.id)
@@ -133,7 +136,7 @@ private struct ShareExtensionRootView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: option.systemImage)
                                             .font(.title3.weight(.semibold))
-                                            .foregroundStyle(.indigo)
+                                            .foregroundStyle(.orange)
                                             .frame(width: 32)
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(option.title)
@@ -158,7 +161,7 @@ private struct ShareExtensionRootView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
+                    Button(L10n.tr("Cancel"), action: onCancel)
                 }
             }
             .task {
@@ -193,7 +196,7 @@ private struct ShareExtensionRootView: View {
     private func stageAttachments() async {
         let providers = extensionItems.flatMap { $0.attachments ?? [] }
         guard !providers.isEmpty else {
-            errorMessage = "No file attachments were found in this share request."
+            errorMessage = L10n.tr("No file attachments were found in this share request.")
             isStaging = false
             return
         }
@@ -208,7 +211,7 @@ private struct ShareExtensionRootView: View {
         }
 
         if entries.isEmpty {
-            errorMessage = "None of the shared items could be read as supported media files."
+            errorMessage = L10n.tr("None of the shared items could be read as supported media files.")
         } else {
             stagedEntries = entries
         }

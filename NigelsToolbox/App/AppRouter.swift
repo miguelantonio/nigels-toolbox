@@ -34,6 +34,29 @@ public final class AppRouter {
         queuedFilesByToolID[toolID] = current
     }
 
+    /// Sets or replaces a specific document slot (e.g., Slot 0 = Original, Slot 1 = Revised in Contract Redliner).
+    public func setSlotInputs(_ newItems: [InputFileItem], startingAt slotIndex: Int, for toolID: String) {
+        guard !newItems.isEmpty else { return }
+        var current = queuedFilesByToolID[toolID] ?? []
+        for (offset, item) in newItems.enumerated() {
+            let targetIndex = slotIndex + offset
+            if targetIndex < current.count {
+                FileStagingService.removeStagedFile(current[targetIndex])
+                current[targetIndex] = item
+            } else {
+                current.append(item)
+            }
+        }
+        queuedFilesByToolID[toolID] = current
+    }
+
+    /// Swaps the first two queued documents (Original <-> Revised in Contract Redliner).
+    public func swapFirstTwoInputs(for toolID: String) {
+        guard var current = queuedFilesByToolID[toolID], current.count >= 2 else { return }
+        current.swapAt(0, 1)
+        queuedFilesByToolID[toolID] = current
+    }
+
     public func removeInputs(at offsets: IndexSet, for toolID: String) {
         guard var current = queuedFilesByToolID[toolID] else { return }
         for index in offsets {
@@ -102,7 +125,7 @@ public final class AppRouter {
             }
         }
         guard !staged.isEmpty else {
-            alertMessage = "Could not import the selected file(s)."
+            alertMessage = L10n.tr("Could not import the selected file(s).")
             return
         }
         routeStagedIncomingItems(staged, preferredToolID: nil, registry: registry)

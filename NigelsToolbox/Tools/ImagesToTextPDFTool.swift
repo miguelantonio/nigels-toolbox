@@ -5,14 +5,15 @@ import UniformTypeIdentifiers
 /// (either a Searchable Image PDF with an embedded 1:1 CoreText OCR selection layer, or a Clean Typography Text PDF).
 public struct ImagesToTextPDFTool: ToolboxTool {
     public let id = "images-to-text-pdf"
-    public let title = "Images to Text PDF"
-    public let subtitle = "Merge multiple images into a unified searchable or reflowed text PDF"
+    public var title: String { L10n.tr("Images to Text PDF") }
+    public var subtitle: String { L10n.tr("Merge multiple images into a unified searchable or reflowed text PDF") }
     public let systemImage = "doc.viewfinder.fill"
     public let tint: ToolTint = .orange
     public let category: ToolCategory = .pdfAndDocuments
     public let searchKeywords: [String] = [
         "image", "images", "photo", "photos", "pdf", "searchable", "text pdf",
-        "scan", "document", "merge", "combine", "ocr", "heic", "jpg", "png"
+        "scan", "document", "merge", "combine", "ocr", "heic", "jpg", "png",
+        "unir", "escanear", "documento"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.image]
     public let configurableFields: [ToolOptionField] = [
@@ -21,9 +22,9 @@ public struct ImagesToTextPDFTool: ToolboxTool {
         .ocrRecognitionSpeed,
         .usesLanguageCorrection
     ]
-    public let outputBadge = "Unified .PDF"
+    public var outputBadge: String { L10n.tr("Unified .PDF") }
     public let outputUTType: UTType = .pdf
-    public let hardwareSummary = "Vision ANE + CoreGraphics PDF"
+    public var hardwareSummary: String { L10n.tr("Vision ANE + CoreGraphics PDF") }
 
     public init() {}
 

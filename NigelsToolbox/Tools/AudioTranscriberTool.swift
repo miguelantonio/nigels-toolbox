@@ -6,15 +6,16 @@ import UniformTypeIdentifiers
 /// including automatic per-file spoken language detection.
 public struct AudioTranscriberTool: ToolboxTool {
     public let id = "audio-transcriber"
-    public let title = "Audio Transcriber"
-    public let subtitle = "Convert audio & video files of almost any extension into a unified .txt"
+    public var title: String { L10n.tr("Audio Transcriber") }
+    public var subtitle: String { L10n.tr("Convert audio & video files of almost any extension into a unified .txt") }
     public let systemImage = "waveform.and.mic"
     public let tint: ToolTint = .indigo
     public let category: ToolCategory = .audioAndSpeech
     public let searchKeywords: [String] = [
         "audio", "transcribe", "transcriber", "speech", "voice", "memo", "recorder",
         "mp3", "m4a", "wav", "flac", "caf", "aac", "ogg", "opus", "aiff", "amr",
-        "video", "mov", "mp4", "txt", "text", "dictation", "lecture", "meeting", "language", "auto"
+        "video", "mov", "mp4", "txt", "text", "dictation", "lecture", "meeting", "language", "auto",
+        "voz", "transcribir", "grabadora"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.audio, .video]
     public let configurableFields: [ToolOptionField] = [
@@ -22,9 +23,9 @@ public struct AudioTranscriberTool: ToolboxTool {
         .includeTimestamps,
         .includeSectionHeaders
     ]
-    public let outputBadge = "Unified .TXT"
+    public var outputBadge: String { L10n.tr("Unified .TXT") }
     public let outputUTType: UTType = .utf8PlainText
-    public let hardwareSummary = "Offline ANE Speech + Auto-Language ID"
+    public var hardwareSummary: String { L10n.tr("Offline ANE Speech + Auto-Language ID") }
 
     public init() {}
 

@@ -1,18 +1,20 @@
 import Foundation
 
-/// Identifies where an input file originated so the UI can display clear provenance badges.
+/// Identifies where an input file originated so the UI can display clear localized provenance badges.
 public enum InputSourceOrigin: String, Codable, Sendable {
     case files = "Files"
-    case googleDrive = "Google Drive"
     case photos = "Photos"
     case audioRecorder = "Recorder"
     case cameraScanner = "Scanner"
     case sharedExternal = "Shared App"
 
+    public var localizedName: String {
+        L10n.tr(rawValue)
+    }
+
     public var systemImage: String {
         switch self {
         case .files:          return "folder"
-        case .googleDrive:    return "externaldrive.badge.icloud"
         case .photos:         return "photo.stack"
         case .audioRecorder:  return "mic.fill"
         case .cameraScanner:  return "doc.viewfinder"

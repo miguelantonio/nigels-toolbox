@@ -76,7 +76,7 @@ public final class AudioRecorderController: NSObject, AVAudioRecorderDelegate {
             recorder.isMeteringEnabled = true
             recorder.delegate = self
             guard recorder.record() else {
-                errorMessage = "Could not start hardware audio recorder."
+                errorMessage = L10n.tr("Could not start hardware audio recorder.")
                 return
             }
 
@@ -186,9 +186,9 @@ public struct AudioRecorderSheet: View {
             VStack(spacing: 24) {
                 if controller.state == .permissionDenied {
                     ContentUnavailableView(
-                        "Microphone Access Needed",
+                        L10n.tr("Microphone Access Needed"),
                         systemImage: "mic.slash.fill",
-                        description: Text("Enable Microphone access in Settings to record voice clips directly into Nigel’s Toolbox.")
+                        description: Text(L10n.tr("Enable Microphone access in Settings to record voice clips directly into Nigel’s Toolbox."))
                     )
                 } else {
                     recorderMainPanel
@@ -201,17 +201,17 @@ public struct AudioRecorderSheet: View {
                 Spacer(minLength: 0)
             }
             .padding()
-            .navigationTitle("iOS Audio Recorder")
+            .navigationTitle(L10n.tr("Record Audio"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button(L10n.tr("Cancel")) {
                         controller.cancelActiveTake()
                         dismiss()
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add to Queue") {
+                    Button(L10n.tr("Add to Queue")) {
                         if controller.state == .recording || controller.state == .paused {
                             controller.finishCurrentClip()
                         }
@@ -228,9 +228,9 @@ public struct AudioRecorderSheet: View {
 
     private var recorderMainPanel: some View {
         VStack(spacing: 18) {
-            Picker("Encoding", selection: $controller.useLosslessWAV) {
-                Text("Hardware AAC (.m4a)").tag(false)
-                Text("Lossless PCM (.wav)").tag(true)
+            Picker(L10n.tr("Encoding"), selection: $controller.useLosslessWAV) {
+                Text(L10n.tr("Hardware AAC (.m4a)")).tag(false)
+                Text(L10n.tr("Lossless PCM (.wav)")).tag(true)
             }
             .pickerStyle(.segmented)
             .disabled(controller.state != .idle)
@@ -262,7 +262,7 @@ public struct AudioRecorderSheet: View {
                     Button {
                         controller.pauseRecording()
                     } label: {
-                        Label("Pause", systemImage: "pause.circle.fill")
+                        Label(L10n.tr("Pause"), systemImage: "pause.circle.fill")
                             .font(.title3.weight(.medium))
                     }
                     .buttonStyle(.bordered)
@@ -271,7 +271,7 @@ public struct AudioRecorderSheet: View {
                         Task { await controller.startOrResumeRecording() }
                     } label: {
                         Label(
-                            controller.state == .paused ? "Resume" : "Record",
+                            controller.state == .paused ? L10n.tr("Resume") : L10n.tr("Record"),
                             systemImage: "record.circle"
                         )
                         .font(.title3.weight(.semibold))
@@ -284,7 +284,7 @@ public struct AudioRecorderSheet: View {
                     Button {
                         controller.finishCurrentClip()
                     } label: {
-                        Label("Save Clip", systemImage: "checkmark.circle.fill")
+                        Label(L10n.tr("Save Clip"), systemImage: "checkmark.circle.fill")
                             .font(.title3.weight(.medium))
                     }
                     .buttonStyle(.bordered)
@@ -297,7 +297,7 @@ public struct AudioRecorderSheet: View {
 
     private var recordedTakesList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Recorded Clips (\(controller.recordedClips.count))")
+            Text(L10n.format("Recorded Clips (%lld)", controller.recordedClips.count))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
 

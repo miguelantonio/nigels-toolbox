@@ -62,15 +62,15 @@ public enum HardwareExecutionMonitor {
         let cores = info.activeProcessorCount
         let thermalLabel: String
         switch info.thermalState {
-        case .nominal:  thermalLabel = "Optimal Thermal"
-        case .fair:     thermalLabel = "Warm"
-        case .serious:  thermalLabel = "Throttled"
-        case .critical: thermalLabel = "Thermal Guard"
-        @unknown default: thermalLabel = "Active"
+        case .nominal:    thermalLabel = L10n.tr("Optimal Thermal")
+        case .fair:       thermalLabel = L10n.tr("Warm")
+        case .serious:    thermalLabel = L10n.tr("Throttled")
+        case .critical:   thermalLabel = L10n.tr("Thermal Guard")
+        @unknown default: thermalLabel = L10n.tr("Active")
         }
         if info.isLowPowerModeEnabled {
-            return "\(cores)-Core Silicon • Eco Mode"
+            return L10n.format("%lld-Core Silicon • %@", cores, L10n.tr("Eco Mode"))
         }
-        return "\(cores)-Core Silicon • \(thermalLabel)"
+        return L10n.format("%lld-Core Silicon • %@", cores, thermalLabel)
     }
 }

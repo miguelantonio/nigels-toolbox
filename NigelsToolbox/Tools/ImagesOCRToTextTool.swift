@@ -5,14 +5,15 @@ import UniformTypeIdentifiers
 /// into a single unified UTF-8 `.txt` document using parallel Apple Neural Engine Vision pipelines.
 public struct ImagesOCRToTextTool: ToolboxTool {
     public let id = "images-ocr-txt"
-    public let title = "Images OCR to TXT"
-    public let subtitle = "Recognize text across multiple images into a single unified .txt"
+    public var title: String { L10n.tr("Images OCR to TXT") }
+    public var subtitle: String { L10n.tr("Recognize text across multiple images into a single unified .txt") }
     public let systemImage = "text.viewfinder"
     public let tint: ToolTint = .teal
     public let category: ToolCategory = .visionAndOCR
     public let searchKeywords: [String] = [
         "image", "images", "photo", "photos", "ocr", "scan", "text", "txt",
-        "heic", "jpg", "jpeg", "png", "webp", "screenshot", "receipt", "notes", "extract"
+        "heic", "jpg", "jpeg", "png", "webp", "screenshot", "receipt", "notes", "extract",
+        "foto", "fotos", "imagen", "texto", "escanear"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.image]
     public let configurableFields: [ToolOptionField] = [
@@ -20,9 +21,9 @@ public struct ImagesOCRToTextTool: ToolboxTool {
         .usesLanguageCorrection,
         .includeSectionHeaders
     ]
-    public let outputBadge = "Unified .TXT"
+    public var outputBadge: String { L10n.tr("Unified .TXT") }
     public let outputUTType: UTType = .utf8PlainText
-    public let hardwareSummary = "Parallel Vision ANE + ImageIO"
+    public var hardwareSummary: String { L10n.tr("Parallel Vision ANE + ImageIO") }
 
     public init() {}
 

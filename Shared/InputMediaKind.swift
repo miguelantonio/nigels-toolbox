@@ -11,11 +11,11 @@ public enum InputMediaKind: String, Codable, CaseIterable, Hashable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .audio:        return "Audio"
-        case .video:        return "Video"
-        case .image:        return "Images"
-        case .pdf:          return "PDF"
-        case .wordDocument: return "Docs"
+        case .audio:        return L10n.tr("Audio")
+        case .video:        return L10n.tr("Video")
+        case .image:        return L10n.tr("Images")
+        case .pdf:          return L10n.tr("PDF")
+        case .wordDocument: return L10n.tr("Docs")
         }
     }
 

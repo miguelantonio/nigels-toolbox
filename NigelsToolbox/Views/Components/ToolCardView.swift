@@ -30,7 +30,7 @@ public struct ToolCardView: View {
                     Spacer()
 
                     if queuedCount > 0 {
-                        Text("\(queuedCount) queued")
+                        Text(L10n.format("%lld queued", queuedCount))
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3)

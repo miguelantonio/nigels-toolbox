@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nigel’s Toolbox — Privacy Policy &amp; Support</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #ea580c;
+      --green: #059669;
+      --border: #e2e8f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #fb923c;
+        --green: #34d399;
+        --border: #1e293b;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      margin: 0;
+      padding: 32px 16px;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 36px 28px;
+      box-shadow: 0 12px 32px rgba(2, 6, 23, 0.08);
+    }
+    h1 { margin-top: 0; font-size: 1.9rem; letter-spacing: -0.02em; }
+    h2 { margin-top: 2rem; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    p, li { color: var(--muted); }
+    strong { color: var(--text); }
+    a { color: var(--accent); text-decoration: none; font-weight: 500; }
+    a:hover { text-decoration: underline; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--green);
+      font-weight: 600;
+      font-size: 0.78rem;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+    .badge-orange {
+      background: rgba(249, 115, 22, 0.14);
+      color: var(--accent);
+    }
+    .contact-box {
+      margin-top: 16px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.06);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="badges">
+      <span class="badge">100% Offline • Zero Network Calls</span>
+      <span class="badge badge-orange">Free Forever • No In-App Purchases</span>
+      <span class="badge">AGPL-3.0 Open Source</span>
+    </div>
+
+    <h1>Nigel’s Toolbox — Privacy Policy &amp; Support</h1>
+    <p>
+      <strong>App Bundle ID:</strong> <code>cl.miguel.nigelstoolbox</code><br />
+      <strong>Effective Date:</strong> December 7, 2026
+    </p>
+
+    <h2>1. Zero Data Collection &amp; Zero Network Access</h2>
+    <p>
+      <strong>Nigel’s Toolbox</strong> is designed from the ground up to operate <strong>100% offline</strong> on your iPhone. The app makes <strong>zero network requests</strong>, uses <strong>zero external APIs</strong>, connects to <strong>zero servers</strong>, and includes <strong>zero analytics SDKs, crash telemetry, or advertising trackers</strong>.
+    </p>
+    <p>
+      The developer never receives, collects, stores, sells, or shares any personal information, files, audio recordings, transcripts, images, videos, PDFs, or contracts. Everything stays strictly on your device.
+    </p>
+
+    <h2>2. 100% Local On-Device Tool Execution</h2>
+    <p>All six built-in tools run exclusively on your iPhone’s Apple Silicon hardware:</p>
+    <ul>
+      <li><strong>Audio &amp; Video Transcriber (with Auto-Detect Language):</strong> Transcribes audio and video files strictly on-device via Apple’s offline Speech and NaturalLanguage frameworks. Audio never leaves your iPhone.</li>
+      <li><strong>Images OCR to TXT:</strong> Recognizes text locally on the Apple Neural Engine using Apple Vision and ImageIO.</li>
+      <li><strong>Images to Text PDF:</strong> Builds searchable OCR PDFs and reflowed text PDFs locally using Vision, CoreGraphics, and CoreText.</li>
+      <li><strong>PDFs Text &amp; OCR:</strong> Extracts embedded digital text and performs local Neural Engine OCR on scanned pages via PDFKit and Vision.</li>
+      <li><strong>Contract Redliner:</strong> Compares two PDF or Word documents and generates a redlined <code>.docx</code> strictly in local device memory and storage.</li>
+      <li><strong>Photo &amp; Video Metadata Cleaner:</strong> Strips GPS coordinates, EXIF camera data, MakerApple identifiers, and QuickTime telemetry tracks locally using ImageIO and AVFoundation.</li>
+    </ul>
+
+    <h2>3. Optional Device Permissions</h2>
+    <p>Permissions are requested only when you choose to use a feature that requires them:</p>
+    <ul>
+      <li><strong>Microphone:</strong> Used solely when recording audio clips inside the built-in Audio Recorder.</li>
+      <li><strong>Speech Recognition:</strong> Used strictly in offline on-device mode to auto-detect spoken language and transcribe files you select.</li>
+      <li><strong>Camera:</strong> Used solely when scanning physical document pages into OCR or PDF tools.</li>
+      <li><strong>Photo Library:</strong> Used only to import media you explicitly select via the system picker, or to save metadata-cleaned media back to your library when you tap <em>Save to Photos</em>.</li>
+    </ul>
+
+    <h2>4. Free Forever &amp; Open-Source License</h2>
+    <p>
+      Nigel’s Toolbox is <strong>free forever</strong>—with no subscriptions, no ads, no paywalls, and no in-app purchases.
+    </p>
+    <p>
+      The complete source code is publicly available under the <strong>GNU Affero General Public License v3.0 (AGPL-3.0)</strong> at
+      <a href="https://github.com/miguelantonio/nigels-toolbox">github.com/miguelantonio/nigels-toolbox</a>.
+    </p>
+
+    <h2 id="support">5. Support &amp; Contact</h2>
+    <div class="contact-box">
+      <p style="margin: 0 0 8px 0;">
+        Have a question, bug report, translation suggestion, or feature request?
+      </p>
+      <p style="margin: 0;">
+        <strong>Support Email:</strong> <a href="mailto:contacto@miguel.cl">contacto@miguel.cl</a><br />
+        <strong>Source Code &amp; Issue Tracker:</strong> <a href="https://github.com/miguelantonio/nigels-toolbox/issues">github.com/miguelantonio/nigels-toolbox/issues</a>
+      </p>
+    </div>
+
+    <footer>
+      Nigel’s Toolbox (<code>cl.miguel.nigelstoolbox</code>) • 100% On-Device iOS Utility Suite • Licensed under GNU AGPL-3.0
+    </footer>
+  </main>
+</body>
+</html>

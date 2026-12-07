@@ -80,4 +80,32 @@ final class NigelsToolboxTests: XCTestCase {
         XCTAssertEqual(SpeechTranscriptionEngine.formatTimestamp(75.8), "01:15")
         XCTAssertEqual(SpeechTranscriptionEngine.formatTimestamp(3661.2), "01:01:01")
     }
+
+    @MainActor
+    func testAppGroupAndTwoSlotContractRouterHelpers() {
+        XCTAssertEqual(AppGroupConfig.appGroupIdentifier, "group.cl.miguel.nigelstoolbox")
+
+        let router = AppRouter()
+        let first = InputFileItem(
+            stagedURL: URL(fileURLWithPath: "/tmp/Original_v1.pdf"),
+            originalFilename: "Original_v1.pdf",
+            mediaKind: .pdf,
+            sourceOrigin: .files,
+            byteSize: 1024
+        )
+        let second = InputFileItem(
+            stagedURL: URL(fileURLWithPath: "/tmp/Revised_v2.docx"),
+            originalFilename: "Revised_v2.docx",
+            mediaKind: .wordDocument,
+            sourceOrigin: .files,
+            byteSize: 2048
+        )
+
+        router.setSlotInputs([first], startingAt: 0, for: "pdf-contract-redliner")
+        router.setSlotInputs([second], startingAt: 1, for: "pdf-contract-redliner")
+        XCTAssertEqual(router.inputs(for: "pdf-contract-redliner").map(\.originalFilename), ["Original_v1.pdf", "Revised_v2.docx"])
+
+        router.swapFirstTwoInputs(for: "pdf-contract-redliner")
+        XCTAssertEqual(router.inputs(for: "pdf-contract-redliner").map(\.originalFilename), ["Revised_v2.docx", "Original_v1.pdf"])
+    }
 }

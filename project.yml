@@ -1,9 +1,9 @@
 name: NigelsToolbox
 options:
-  bundleIdPrefix: com.nigel
+  bundleIdPrefix: cl.miguel
   deploymentTarget:
     iOS: "17.0"
-  xcodeVersion: "16.0"
+  xcodeVersion: "26.0"
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -21,7 +21,7 @@ targets:
           - Resources/NigelsToolbox.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nigel.toolbox
+        PRODUCT_BUNDLE_IDENTIFIER: cl.miguel.nigelstoolbox
         INFOPLIST_FILE: NigelsToolbox/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: NigelsToolbox/Resources/NigelsToolbox.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -41,10 +41,12 @@ targets:
           - NigelsToolboxShareExtension.entitlements
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nigel.toolbox.ShareExtension
+        PRODUCT_BUNDLE_IDENTIFIER: cl.miguel.nigelstoolbox.ShareExtension
         INFOPLIST_FILE: NigelsToolboxShareExtension/Info.plist
         CODE_SIGN_ENTITLEMENTS: NigelsToolboxShareExtension/NigelsToolboxShareExtension.entitlements
         APPLICATION_EXTENSION_API_ONLY: "YES"
+        COPY_PHASE_STRIP: "NO"
+        STRIP_INSTALLED_PRODUCT: "NO"
         SKIP_INSTALL: "YES"
 
   NigelsToolboxTests:
@@ -56,5 +58,5 @@ targets:
       - target: NigelsToolbox
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.nigel.toolbox.tests
+        PRODUCT_BUNDLE_IDENTIFIER: cl.miguel.nigelstoolbox.tests
         GENERATE_INFOPLIST_FILE: "YES"

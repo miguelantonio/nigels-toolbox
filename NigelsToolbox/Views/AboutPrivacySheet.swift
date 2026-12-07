@@ -1,15 +1,21 @@
 import SwiftUI
+import UIKit
 
-/// In-app Privacy, Cloud Input, Hardware Architecture & Open Non-Commercial License sheet.
+/// In-app Privacy, Free Forever Guarantee, Support Contact, Hardware Architecture & GNU AGPLv3 License sheet.
 public struct AboutPrivacySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var copiedSupportEmail: Bool = false
+
+    private let supportEmail = "contacto@miguel.cl"
+    private let privacyPolicyURLString = "https://miguelantonio.github.io/nigels-toolbox/"
+    private let sourceRepoURLString = "https://github.com/miguelantonio/nigels-toolbox"
 
     public init() {}
 
     private var appVersionString: String {
         let version = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0"
         let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "1"
-        return "Version \(version) (\(build))"
+        return L10n.format("Version %@ (%@)", version, build)
     }
 
     public var body: some View {
@@ -22,7 +28,7 @@ public struct AboutPrivacySheet: View {
                                 .font(.title2)
                                 .foregroundStyle(.green)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("100% On-Device Tool Processing")
+                                Text(L10n.tr("100% Offline & Private"))
                                     .font(.headline)
                                 Text(appVersionString)
                                     .font(.caption)
@@ -30,7 +36,7 @@ public struct AboutPrivacySheet: View {
                             }
                         }
 
-                        Text("All 6 processing tools in Nigel’s Toolbox—audio transcription, language auto-detection, OCR, searchable PDF creation, contract redlining, and photo/video metadata scrubbing—execute 100% locally on your iPhone’s Apple Silicon hardware. Network access is used exclusively when you explicitly sign into your Google Account to browse and download your own files from Google Drive (read-only).")
+                        Text(L10n.tr("Every tool in Nigel’s Toolbox—audio transcription with automatic language detection, image & PDF OCR, searchable PDF creation, contract redlining, and photo/video metadata scrubbing—runs 100% locally on your iPhone’s Apple Silicon hardware. Zero cloud APIs, zero servers, zero analytics, and zero data collection."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .padding(.top, 4)
@@ -38,73 +44,137 @@ public struct AboutPrivacySheet: View {
                     .padding(.vertical, 6)
                 }
 
-                Section("Free & Non-Commercial License") {
+                Section(L10n.tr("Free Forever & Open Source")) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("PolyForm Noncommercial License 1.0.0")
+                        Label(L10n.tr("Free Forever • No In-App Purchases"), systemImage: "heart.fill")
                             .font(.subheadline.weight(.semibold))
-                        Text("Nigel’s Toolbox is always free to use, study, modify, and share for personal, educational, research, charitable, and noncommercial purposes. Commercial use is prohibited.")
+                            .foregroundStyle(.orange)
+                        Text(L10n.tr("Nigel’s Toolbox is completely free forever—with zero subscriptions, zero ads, zero paywalls, and zero in-app purchases."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 3)
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("GNU Affero General Public License v3.0 (AGPL-3.0)")
+                            .font(.subheadline.weight(.semibold))
+                        Text(L10n.tr("Open-source software licensed under AGPL-3.0. You are free to use, study, modify, and share the source code under the terms of the AGPL-3.0 license."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if let repoURL = URL(string: sourceRepoURLString) {
+                            Link(destination: repoURL) {
+                                Label("github.com/miguelantonio/nigels-toolbox", systemImage: "chevron.left.forwardslash.chevron.right")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .padding(.top, 2)
+                        }
+                    }
+                    .padding(.vertical, 3)
                 }
 
-                Section("Hardware Frameworks Used Locally") {
+                Section(L10n.tr("Support & Privacy Policy")) {
+                    HStack {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L10n.tr("Support Email"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Text(supportEmail)
+                                    .font(.subheadline.weight(.semibold))
+                                    .textSelection(.enabled)
+                            }
+                        } icon: {
+                            Image(systemName: "envelope.fill")
+                                .foregroundStyle(.orange)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            UIPasteboard.general.string = supportEmail
+                            copiedSupportEmail = true
+                            Task {
+                                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                                copiedSupportEmail = false
+                            }
+                        } label: {
+                            Label(
+                                copiedSupportEmail ? L10n.tr("Copied") : L10n.tr("Copy"),
+                                systemImage: copiedSupportEmail ? "checkmark" : "doc.on.doc"
+                            )
+                            .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+
+                    if let mailURL = URL(string: "mailto:\(supportEmail)?subject=Nigel's%20Toolbox%20Support") {
+                        Link(destination: mailURL) {
+                            Label(L10n.tr("Send Email to Support"), systemImage: "paperplane.fill")
+                                .font(.subheadline)
+                        }
+                    }
+
+                    if let policyURL = URL(string: privacyPolicyURLString) {
+                        Link(destination: policyURL) {
+                            Label(L10n.tr("View Hosted Privacy Policy"), systemImage: "hand.raised.fill")
+                                .font(.subheadline)
+                        }
+                    }
+                }
+
+                Section(L10n.tr("On-Device Hardware Frameworks")) {
                     frameworkRow(
                         title: "Speech, NaturalLanguage & Accelerate",
-                        detail: "Offline speech transcription, automatic spoken language detection, and vDSP silence splitting.",
+                        detail: L10n.tr("Offline speech transcription, automatic spoken language detection, and vDSP silence splitting."),
                         icon: "waveform.and.mic"
                     )
                     frameworkRow(
                         title: "Vision & ImageIO",
-                        detail: "Parallel Neural Engine OCR and EXIF/GPS-free pixel container reconstruction.",
+                        detail: L10n.tr("Parallel Neural Engine OCR and EXIF/GPS-free pixel container reconstruction."),
                         icon: "text.viewfinder"
                     )
                     frameworkRow(
                         title: "PDFKit, CoreGraphics & CoreText",
-                        detail: "Hybrid vector/OCR PDF extraction and 1:1 selectable OCR PDF generation.",
+                        detail: L10n.tr("Hybrid vector/OCR PDF extraction and 1:1 selectable OCR PDF generation."),
                         icon: "doc.richtext"
                     )
                     frameworkRow(
                         title: "Compression & OOXML",
-                        detail: "Local clause alignment, Myers word diffing, and ECMA-376 redlined .docx creation.",
+                        detail: L10n.tr("Local clause alignment, Myers word diffing, and ECMA-376 redlined .docx creation."),
                         icon: "doc.on.doc.fill"
                     )
                     frameworkRow(
                         title: "AVFoundation Passthrough",
-                        detail: "Lossless video stream remuxing that strips QuickTime GPS & timed telemetry tracks.",
+                        detail: L10n.tr("Lossless video stream remuxing that strips QuickTime GPS & timed telemetry tracks."),
                         icon: "film"
                     )
                 }
 
-                Section("Why Optional Permissions Are Requested") {
+                Section(L10n.tr("Optional Device Permissions")) {
                     permissionRow(
-                        title: "Speech Recognition",
-                        detail: "Used exclusively in on-device offline mode to auto-detect language and transcribe queued audio/video files."
+                        title: L10n.tr("Speech Recognition"),
+                        detail: L10n.tr("Used strictly in offline on-device mode to auto-detect language and transcribe selected audio or video files.")
                     )
                     permissionRow(
-                        title: "Microphone",
-                        detail: "Used only when recording voice clips inside the built-in iOS Audio Recorder."
+                        title: L10n.tr("Microphone"),
+                        detail: L10n.tr("Used only when recording voice clips inside the built-in Audio Recorder.")
                     )
                     permissionRow(
-                        title: "Camera",
-                        detail: "Used only when scanning physical pages with the built-in Document Scanner."
+                        title: L10n.tr("Camera"),
+                        detail: L10n.tr("Used only when scanning physical pages with the built-in Document Scanner.")
                     )
                     permissionRow(
-                        title: "Photos (Add Only)",
-                        detail: "Used only when you tap 'Save to Photos' after scrubbing photo or video metadata."
-                    )
-                    permissionRow(
-                        title: "Google Account (Optional OAuth 2.0 PKCE)",
-                        detail: "Used only when you tap 'Google Drive' to browse and download selected files using read-only Drive scope stored in your iPhone Keychain."
+                        title: L10n.tr("Photos (Add Only)"),
+                        detail: L10n.tr("Used only when you tap 'Save to Photos' after scrubbing photo or video metadata.")
                     )
                 }
             }
-            .navigationTitle("Privacy & License")
+            .navigationTitle(L10n.tr("Privacy & Info"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(L10n.tr("Done")) { dismiss() }
                         .fontWeight(.semibold)
                 }
             }
@@ -115,7 +185,7 @@ public struct AboutPrivacySheet: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.indigo)
+                .foregroundStyle(.orange)
                 .frame(width: 24)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {

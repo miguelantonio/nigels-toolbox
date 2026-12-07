@@ -51,7 +51,7 @@ public struct InputQueueRow: View {
                 }
 
                 HStack(spacing: 6) {
-                    Label(item.sourceOrigin.rawValue, systemImage: item.sourceOrigin.systemImage)
+                    Label(item.sourceOrigin.localizedName, systemImage: item.sourceOrigin.systemImage)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
 

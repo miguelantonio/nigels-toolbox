@@ -1,8 +1,46 @@
 import Foundation
+import UniformTypeIdentifiers
 
-/// Thread-safe staging and output file manager.
-/// Uses `NSFileCoordinator` + security-scoped resource access so cloud files from Google Drive, iCloud Drive,
-/// OneDrive, or external USB-C drives materialize reliably, and uses APFS copy-on-write cloning locally.
+/// Represents a previously generated local output file stored in `Documents/GeneratedOutputs`.
+public struct SavedOutputItem: Identifiable, Hashable, Sendable {
+    public var id: String { fileURL.path }
+    public let fileURL: URL
+    public let filename: String
+    public let byteSize: Int64
+    public let createdAt: Date
+
+    public var formattedSize: String {
+        ByteCountFormatter.string(fromByteCount: byteSize, countStyle: .file)
+    }
+
+    public var fileExtensionBadge: String {
+        let ext = fileURL.pathExtension.uppercased()
+        return ext.isEmpty ? "FILE" : ext
+    }
+
+    public var systemImage: String {
+        switch fileURL.pathExtension.lowercased() {
+        case "pdf":
+            return "doc.richtext.fill"
+        case "docx", "doc":
+            return "doc.on.doc.fill"
+        case "txt":
+            return "doc.plaintext.fill"
+        case "zip":
+            return "doc.zipper"
+        case "jpg", "jpeg", "png", "heic", "webp":
+            return "photo.fill"
+        case "mov", "mp4", "m4v":
+            return "film.fill"
+        default:
+            return "doc.fill"
+        }
+    }
+}
+
+/// Thread-safe local staging and output file manager.
+/// Uses `NSFileCoordinator` + security-scoped resource access so files from On My iPhone, iCloud Drive,
+/// or external USB-C drives materialize reliably, and uses APFS copy-on-write cloning locally.
 public enum FileStagingService {
 
     public static var inputsStagingDirectory: URL {
@@ -88,6 +126,48 @@ public enum FileStagingService {
         let cleanPrefix = sanitizeFilename(prefix)
         let filename = "\(cleanPrefix)_\(stamp).\(fileExtension)"
         return outputsDirectory.appendingPathComponent(filename)
+    }
+
+    /// Lists all previously generated output files stored locally in `Documents/GeneratedOutputs`, newest first.
+    public static func listSavedOutputs() -> [SavedOutputItem] {
+        let fm = FileManager.default
+        guard let urls = try? fm.contentsOfDirectory(
+            at: outputsDirectory,
+            includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+
+        var items: [SavedOutputItem] = []
+        items.reserveCapacity(urls.count)
+        for url in urls {
+            guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]),
+                  values.isRegularFile == true else {
+                continue
+            }
+            let size = Int64(values.fileSize ?? 0)
+            let modified = values.contentModificationDate ?? .distantPast
+            items.append(
+                SavedOutputItem(
+                    fileURL: url,
+                    filename: url.lastPathComponent,
+                    byteSize: size,
+                    createdAt: modified
+                )
+            )
+        }
+        return items.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    public static func deleteSavedOutput(_ item: SavedOutputItem) {
+        try? FileManager.default.removeItem(at: item.fileURL)
+    }
+
+    public static func clearAllSavedOutputs() {
+        for item in listSavedOutputs() {
+            try? FileManager.default.removeItem(at: item.fileURL)
+        }
     }
 
     /// Removes a staged file when the user clears it from a queue.

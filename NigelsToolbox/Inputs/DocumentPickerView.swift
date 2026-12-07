@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 /// Multi-file `UIDocumentPickerViewController` bridge supporting On My iPhone, iCloud Drive,
-/// Google Drive (FileProvider), Dropbox, OneDrive, and external USB-C storage.
+/// third-party file providers, and external USB-C storage.
 public struct DocumentPickerView: UIViewControllerRepresentable {
     public let contentTypes: [UTType]
     public let originTag: InputSourceOrigin
@@ -26,7 +26,7 @@ public struct DocumentPickerView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let resolvedTypes = contentTypes.isEmpty ? [UTType.item] : contentTypes
         // Using `asCopy: false` combined with `startAccessingSecurityScopedResource()` + `NSFileCoordinator`
-        // allows cloud providers (Google Drive, iCloud Drive) to stream/materialize multi-selected files cleanly.
+        // allows iOS file providers to materialize multi-selected files cleanly.
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: resolvedTypes, asCopy: false)
         picker.allowsMultipleSelection = true
         picker.shouldShowFileExtensions = true

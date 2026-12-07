@@ -85,7 +85,7 @@ public struct QuickLookPreviewView: UIViewControllerRepresentable {
     }
 }
 
-/// Lightweight `FileDocument` wrapper enabling SwiftUI `.fileExporter` ("Save to Files / Google Drive / iCloud Drive").
+/// Lightweight `FileDocument` wrapper enabling SwiftUI `.fileExporter` ("Save to Files / iCloud Drive").
 public struct ArtifactExportDocument: FileDocument {
     public static var readableContentTypes: [UTType] = [
         .utf8PlainText,

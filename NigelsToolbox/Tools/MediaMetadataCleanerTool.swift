@@ -6,23 +6,24 @@ import UniformTypeIdentifiers
 /// and timed telemetry `.metadata` tracks strictly on-device with zero quality loss on videos.
 public struct MediaMetadataCleanerTool: ToolboxTool {
     public let id = "media-metadata-cleaner"
-    public let title = "Photo & Video Metadata Cleaner"
-    public let subtitle = "Strip GPS, EXIF, MakerApple & video telemetry tracks locally"
+    public var title: String { L10n.tr("Photo & Video Metadata Cleaner") }
+    public var subtitle: String { L10n.tr("Strip GPS, EXIF, MakerApple & video telemetry tracks locally") }
     public let systemImage = "eye.slash.circle.fill"
     public let tint: ToolTint = .emerald
     public let category: ToolCategory = .privacyAndSecurity
     public let searchKeywords: [String] = [
         "metadata", "exif", "gps", "location", "clean", "cleaner", "strip",
         "scrub", "remove", "privacy", "sanitize", "anonymize", "photo", "photos",
-        "image", "video", "videos", "heic", "jpg", "jpeg", "png", "mov", "mp4", "quicktime"
+        "image", "video", "videos", "heic", "jpg", "jpeg", "png", "mov", "mp4", "quicktime",
+        "metadatos", "limpiar", "ubicacion", "privacidad"
     ]
     public let acceptedMediaKinds: Set<InputMediaKind> = [.image, .video]
     public let configurableFields: [ToolOptionField] = [
         .metadataCleanOutputMode
     ]
-    public let outputBadge = "Cleaned Media"
+    public var outputBadge: String { L10n.tr("Cleaned Media") }
     public let outputUTType: UTType = .data
-    public let hardwareSummary = "ImageIO Rebuild + Passthrough Remux"
+    public var hardwareSummary: String { L10n.tr("ImageIO Rebuild + Passthrough Remux") }
 
     public init() {}
 

@@ -1,0 +1,7 @@
+/* Nigel’s Toolbox — InfoPlist.strings */
+CFBundleDisplayName = "Nigel’s Toolbox";
+NSCameraUsageDescription = "Nigel’s Toolbox usa la cámara localmente para escanear documentos físicos y extraer texto con OCR o crear PDFs en tu dispositivo.";
+NSMicrophoneUsageDescription = "Nigel’s Toolbox usa el micrófono localmente para que puedas grabar notas de voz directamente en el Transcriptor de Audio sin conexión.";
+NSPhotoLibraryAddUsageDescription = "Nigel’s Toolbox guarda en tu fototeca las fotos y videos sin metadatos cuando tú lo solicitas.";
+NSPhotoLibraryUsageDescription = "Nigel’s Toolbox importa las fotos y videos que elijas para procesarlos 100% en tu dispositivo (OCR, PDF, transcripción o limpieza de metadatos).";
+NSSpeechRecognitionUsageDescription = "Nigel’s Toolbox usa el reconocimiento de voz de Apple estrictamente en modo local sin conexión para transcribir tus archivos sin enviarlos a internet.";

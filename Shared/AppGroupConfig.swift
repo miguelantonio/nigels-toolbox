@@ -3,7 +3,7 @@ import Foundation
 /// Shared constants and container directories used by both the main app and the Share Extension.
 public enum AppGroupConfig {
     /// Update this identifier in Signing & Capabilities if using a custom Apple Developer team prefix.
-    public static let appGroupIdentifier = "group.com.nigel.toolbox"
+    public static let appGroupIdentifier = "group.cl.miguel.nigelstoolbox"
     public static let urlScheme = "nigelstoolbox"
     public static let inboxHost = "inbox"
     public static let sharedManifestFilename = "pending_inbox_manifest.json"
