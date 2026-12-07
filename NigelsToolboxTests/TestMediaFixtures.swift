@@ -184,7 +184,15 @@ enum TestMediaFixtures {
 
         // Write 12 frames at 12 fps (1.0 second total)
         for frameIndex in 0..<12 {
+            var waitAttempts = 0
             while !writerInput.isReadyForMoreMediaData {
+                if writer.status != .writing {
+                    throw writer.error ?? NSError(domain: "TestMediaFixtures", code: 10)
+                }
+                waitAttempts += 1
+                if waitAttempts > 400 {
+                    throw NSError(domain: "TestMediaFixtures", code: 11)
+                }
                 try await Task.sleep(nanoseconds: 5_000_000)
             }
             var pixelBuffer: CVPixelBuffer?
