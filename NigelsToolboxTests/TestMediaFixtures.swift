@@ -73,7 +73,9 @@ enum TestMediaFixtures {
         in directory: URL
     ) throws -> InputFileItem {
         let size = CGSize(width: 640, height: 480)
-        let renderer = UIGraphicsImageRenderer(size: size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1.0
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
         let image = renderer.image { ctx in
             UIColor.systemIndigo.setFill()
             ctx.fill(CGRect(origin: .zero, size: size))

@@ -322,7 +322,12 @@ public enum UniversalAudioDecoder {
         url: URL,
         maxDurationSeconds: Double? = nil
     ) throws -> [Float] {
-        let inputFile = try AVAudioFile(forReading: url)
+        let inputFile: AVAudioFile
+        do {
+            inputFile = try AVAudioFile(forReading: url)
+        } catch {
+            throw ToolboxExecutionError.unreadableMediaFile(url.lastPathComponent)
+        }
         let inputFormat = inputFile.processingFormat
         guard let outputFormat = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,

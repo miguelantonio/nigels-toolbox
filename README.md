@@ -45,6 +45,18 @@ registry.register(MyCustomLocalTool())
 
 ---
 
+## Running Unit Tests
+
+Run all **42 local unit tests** from Terminal (automatically boots an iOS Simulator with clear progress messages):
+
+```bash
+./scripts/run_tests.sh
+```
+
+Or open `NigelsToolbox.xcodeproj` in Xcode and press **`⌘U`**.
+
+---
+
 ## License — GNU AGPL-3.0
 
 Nigel’s Toolbox is free, open-source software licensed under the **[GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE)**.
